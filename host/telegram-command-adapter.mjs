@@ -13,6 +13,8 @@ const EXPENSE_BUTTON = 'Добавить расход';
 const STATS_BUTTON = 'Статистика';
 const HELP_BUTTON = 'Справка';
 const keyboard = [[INCOME_BUTTON, EXPENSE_BUTTON], [STATS_BUTTON, HELP_BUTTON]];
+const CANCEL_BUTTON = 'Отмена';
+const OTHER_CATEGORY_BUTTON = 'Другая категория';
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -39,18 +41,68 @@ export function createTelegramCommandAdapter({
     profileStore,
     buildTransaction: buildTransaction || buildTelegramFinanceTransactionFromUpdate,
   });
+  const flows = new Map();
+  const categoryKeyboard = categories => {
+    const rows = [];
+    for (let index = 0; index < categories.length && index < 20; index += 2) {
+      rows.push(categories.slice(index, index + 2));
+    }
+    rows.push([OTHER_CATEGORY_BUTTON, CANCEL_BUTTON]);
+    return rows;
+  };
 
   return async function applyTelegramCommand({ update, idempotencyKey } = {}) {
     const settings = await getCommandSettings();
     const text = update?.message?.text;
+    const userId = String(update?.message?.from?.id || '');
+    const flow = flows.get(userId);
+    if (flow && text === CANCEL_BUTTON) {
+      flows.delete(userId);
+      return { operationId: 'help:' + idempotencyKey, reply: 'Действие отменено.', keyboard };
+    }
     if (text === INCOME_BUTTON || text === EXPENSE_BUTTON) {
       const income = text === INCOME_BUTTON;
       const key = income ? 'income' : 'expense';
       if (settings?.[key] !== true) {
         return { operationId: 'disabled:' + key + ':' + idempotencyKey, reply: text + ' — отключено в настройках Buildbook.' };
       }
-      const example = income ? '/доход 1250 Продажа' : '/расход 450 Закупка';
-      return { operationId: 'help:' + idempotencyKey, reply: 'Отправьте сумму и описание в таком формате:\n' + example };
+      flows.set(userId, { kind: income ? 'i' : 'e', step: 'amount' });
+      return { operationId: 'help:' + idempotencyKey, reply: 'Введите сумму одним числом, например 1250.', keyboard: [[CANCEL_BUTTON]] };
+    }
+    if (flow?.step === 'amount') {
+      const input = String(text || '').trim();
+      const match = input.match(/^((?:0|[1-9]\d{0,9})(?:[,.]\d{1,2})?)(?:\s+([\s\S]{1,200}))?$/);
+      const amount = match?.[1]?.replace(',', '.');
+      const inlineCategory = match?.[2]?.trim() || '';
+      if (!amount || !/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0 || /[\u0000-\u001f\u007f]/.test(inlineCategory)) {
+        return { operationId: 'help:' + idempotencyKey, reply: 'Нужна положительная сумма, например 1250 или 1250,50.', keyboard: [[CANCEL_BUTTON]] };
+      }
+      if (inlineCategory) {
+        const command = (flow.kind === 'i' ? '/доход ' : '/расход ') + amount + ' ' + inlineCategory;
+        const result = await applyFinance({ update: { ...update, message: { ...update.message, text: command }, telegramCategory: inlineCategory }, idempotencyKey });
+        flows.delete(userId);
+        const label = flow.kind === 'i' ? 'Доход' : 'Расход';
+        return { ...result, reply: result?.duplicate ? 'Эта операция уже записана в Buildbook.' : label + ' ' + formatTelegramMoney(Number(amount)) + ' записан в категорию «' + inlineCategory + '».', keyboard };
+      }
+      const current = await profileStore.read();
+      const groups = current?.profile?.state?.categories?.[flow.kind] || {};
+      const categories = [...new Set(Object.values(groups).flat().filter(item => typeof item === 'string' && item.trim()))];
+      flows.set(userId, { ...flow, step: 'category', amount, categories });
+      return { operationId: 'help:' + idempotencyKey, reply: 'Выберите категорию или нажмите «Другая категория».', keyboard: categoryKeyboard(categories) };
+    }
+    if (flow?.step === 'category' || flow?.step === 'custom-category') {
+      if (text === OTHER_CATEGORY_BUTTON) {
+        flows.set(userId, { ...flow, step: 'custom-category' });
+        return { operationId: 'help:' + idempotencyKey, reply: 'Введите название категории одним сообщением.', keyboard: [[CANCEL_BUTTON]] };
+      }
+      if (typeof text !== 'string' || !text.trim() || text.length > 200) {
+        return { operationId: 'help:' + idempotencyKey, reply: 'Введите название категории от 1 до 200 символов.', keyboard: [[CANCEL_BUTTON]] };
+      }
+      const command = (flow.kind === 'i' ? '/доход ' : '/расход ') + flow.amount + ' ' + text.trim();
+      const result = await applyFinance({ update: { ...update, message: { ...update.message, text: command }, telegramCategory: text.trim() }, idempotencyKey });
+      flows.delete(userId);
+      const label = flow.kind === 'i' ? 'Доход' : 'Расход';
+      return { ...result, reply: result?.duplicate ? 'Эта операция уже записана в Buildbook.' : label + ' ' + formatTelegramMoney(Number(flow.amount)) + ' записан в категорию «' + text.trim() + '».', keyboard };
     }
     let command;
     try {

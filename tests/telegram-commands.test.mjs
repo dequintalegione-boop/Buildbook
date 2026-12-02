@@ -86,14 +86,38 @@ test('Telegram keyboard actions provide help and prompts without writing transac
     profileStore: store,
     getCommandSettings: async () => ({ income: true, expense: true, stats: true, help: true }),
   });
-  const tap = text => apply({ update: { message: { text } }, idempotencyKey: '123456:60' });
+  const tap = text => apply({ update: { message: { from: { id: 123456 }, text } }, idempotencyKey: '123456:60' });
   const { keyboard } = await tap('/start');
   assert.deepEqual(keyboard, [['Добавить доход', 'Добавить расход'], ['Статистика', 'Справка']]);
   assert.deepEqual((await tap('Справка')).keyboard, keyboard);
-  assert.match((await tap('Добавить доход')).reply, /\/доход 1250/);
-  assert.match((await tap('Добавить расход')).reply, /\/расход 450/);
+  assert.match((await tap('Добавить доход')).reply, /Введите сумму/);
+  assert.match((await tap('Добавить расход')).reply, /Введите сумму/);
+  await tap('Отмена');
   assert.match((await tap('Статистика')).reply, /Доходы:/);
   assert.equal(store.snapshot().revision, 1);
+});
+
+test('Telegram finance buttons guide amount and category, including inline custom category', async () => {
+  const store = makeStore(profile);
+  const apply = createTelegramCommandAdapter({
+    profileStore: store,
+    now: () => new Date(2026, 10, 24, 9, 0, 0),
+    getCommandSettings: async () => ({ income: true, expense: true, stats: true, help: true }),
+  });
+  const update = (id, text) => ({ update: { update_id: id, message: { from: { id: 777 }, text } }, idempotencyKey: '777:' + id });
+  const prompt = await apply(update(70, 'Добавить доход'));
+  assert.match(prompt.reply, /Введите сумму/);
+  const categories = await apply(update(71, '1250'));
+  assert.deepEqual(categories.keyboard, [['Другое'], ['Другая категория', 'Отмена']]);
+  const saved = await apply(update(72, 'Другое'));
+  assert.match(saved.reply, /записан в категорию «Другое»/);
+  assert.equal(store.snapshot().profile.state.tx.at(-1).cat, 'Другое');
+
+  const inline = await apply({ update: { update_id: 73, message: { from: { id: 778 }, text: 'Добавить расход' } }, idempotencyKey: '778:73' });
+  assert.match(inline.reply, /Введите сумму/);
+  const custom = await apply({ update: { update_id: 74, message: { from: { id: 778 }, text: '450 Новая категория' } }, idempotencyKey: '778:74' });
+  assert.match(custom.reply, /записан в категорию «Новая категория»/);
+  assert.equal(store.snapshot().profile.state.tx.at(-1).cat, 'Новая категория');
 });
 
 test('finance command commits once and returns a confirmation reply', async () => {

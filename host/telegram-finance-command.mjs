@@ -92,12 +92,12 @@ export function parseTelegramFinanceCommand(text) {
   return Object.freeze({ kind, amount, desc });
 }
 
-function resolveCategory(state, kind) {
+function resolveCategory(state, kind, preferredCategory = null) {
   const groups = state?.categories?.[kind];
   const hiddenGroups = new Set(Array.isArray(state?.hiddenGroups?.[kind]) ? state.hiddenGroups[kind] : []);
   const hiddenCategories = new Set(Array.isArray(state?.hiddenCategories?.[kind]) ? state.hiddenCategories[kind] : []);
   const preferredGroup = kind === 'i' ? 'Заработок' : 'Общие расходы';
-  const preferredCategory = kind === 'i' ? 'Другое' : 'Еда';
+  const defaultCategory = kind === 'i' ? 'Другое' : 'Еда';
   const entries = groups && typeof groups === 'object' && !Array.isArray(groups)
     ? Object.entries(groups)
     : [];
@@ -116,9 +116,9 @@ function resolveCategory(state, kind) {
     throw error;
   }
   const selectedGroup = available.find(entry => entry.group === preferredGroup) || available[0];
-  const category = selectedGroup.categories.includes(preferredCategory)
+  const category = preferredCategory && preferredCategory.trim()
     ? preferredCategory
-    : selectedGroup.categories[0];
+    : selectedGroup.categories.includes(defaultCategory) ? defaultCategory : selectedGroup.categories[0];
   return { grp: selectedGroup.group, cat: category };
 }
 
@@ -162,7 +162,7 @@ function resolveAccount(state, preferredId = null) {
 }
 
 /** Convert a parsed command to Buildbook's transaction schema. */
-export function buildTelegramFinanceTransaction(command, { now = new Date(), profile, defaults } = {}) {
+export function buildTelegramFinanceTransaction(command, { now = new Date(), profile, defaults, updateCategory = null } = {}) {
   if (!command || !['i', 'e'].includes(command.kind)
     || !Number.isFinite(command.amount) || command.amount <= 0
     || command.amount > MAX_AMOUNT_CENTS / 100
@@ -174,7 +174,7 @@ export function buildTelegramFinanceTransaction(command, { now = new Date(), pro
   }
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new TypeError('now must be a valid Date.');
   const state = profile?.state;
-  const category = state ? resolveCategory(state, command.kind) : {
+  const category = state ? resolveCategory(state, command.kind, updateCategory) : {
     grp: command.kind === 'i' ? 'Заработок' : 'Общие расходы',
     cat: command.kind === 'i' ? 'Другое' : 'Еда',
   };
@@ -205,7 +205,7 @@ export function buildTelegramFinanceTransactionFromUpdate(update, options) {
     throw error;
   }
   try {
-    return buildTelegramFinanceTransaction(command, options);
+    return buildTelegramFinanceTransaction(command, { ...options, updateCategory: update?.telegramCategory || null });
   } catch (error) {
     error.permanent = true;
     throw error;
