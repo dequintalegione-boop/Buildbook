@@ -88,6 +88,7 @@ nav button.layout-drag-target{outline:2px dashed var(--a);outline-offset:2px}
 *{box-sizing:border-box}
 :root{--bg:#edf0f1;--s:#fff;--s2:#e4e9ea;--t:#13181a;--m:#5f6d70;--b:#d3dadc;--a:#0f766e;--ac:#fff;--ok:#157f3b;--bad:#c62828;--w:#a15c07;color-scheme:light}
 :root[data-t=dark]{--bg:#0d1213;--s:#151c1e;--s2:#1d2628;--t:#e6eeee;--m:#8a9b9e;--b:#283437;--a:#4fd1c5;--ac:#03211e;--ok:#4ade80;--bad:#ff8080;--w:#fbbf24;color-scheme:dark}
+:root[data-t=legion]{--bg:#050806;--s:#0b1210;--s2:#101b17;--t:#e8fff7;--m:#82a99d;--b:#1d3931;--a:#79f1d0;--ac:#04231c;--ok:#61e7a5;--bad:#ff7f8e;--w:#f6cb68;color-scheme:dark}
 html,body{margin:0}body{min-height:100vh;font:14px/1.52 "Bahnschrift","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;letter-spacing:.006em;background:var(--bg);color:var(--t);display:grid;grid-template-columns:216px 1fr;font-variant-numeric:tabular-nums}.nav-collapsed{grid-template-columns:72px 1fr}.nav-collapsed nav{padding:18px 8px}.nav-collapsed nav button{font-size:0;text-align:center;padding:10px 4px}.nav-collapsed nav button:before{content:attr(data-short);font-size:13px}.nav-collapsed nav .nav-toggle:before{font-size:18px}.nav-collapsed nav .lg{font-size:0;padding:2px 0 18px;text-align:center}.nav-collapsed nav .lg:before{content:'B';font-size:22px}
 nav{background:var(--s);border-right:1px solid var(--b);padding:20px 12px;display:flex;flex-direction:column;gap:3px;height:100vh;position:sticky;top:0}
 .lg{font-size:22px;font-weight:800;letter-spacing:-.03em;padding:2px 12px 18px}.lg span{color:var(--a)}
@@ -138,6 +139,22 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
 .settings-page .cat-actions .btn{padding:5px 8px;font-size:12px}
 .settings-page .cat-item{padding:3px 0}
 .settings-page .cat-group>.hd .bd{font-size:10px;font-weight:600;letter-spacing:.01em;padding:3px 6px}
+.settings-tabs{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;z-index:3;padding:2px 0 10px;background:var(--s)}
+.settings-tabs .btn{border-radius:999px;padding:7px 12px;color:var(--m)}
+.settings-tabs .btn.on{background:var(--a);border-color:var(--a);color:var(--ac);font-weight:700}
+.settings-tab-panel{display:grid;gap:12px;min-width:0}.settings-tab-panel[hidden]{display:none}
+.legion-theme-editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:12px;border:1px solid var(--b);border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--a) 8%,var(--s2)),var(--s2))}
+.legion-theme-editor .theme-preview{grid-column:1/-1;min-height:84px;border-radius:12px;border:1px solid var(--b);background:radial-gradient(circle at 20% 20%,color-mix(in srgb,var(--a) 24%,transparent),transparent 42%),linear-gradient(135deg,var(--s2),var(--bg));display:flex;align-items:flex-end;padding:12px;color:var(--t);box-shadow:0 0 28px color-mix(in srgb,var(--a) 16%,transparent)}
+[data-t=legion] body{background:radial-gradient(circle at 15% 0%,#12352b 0,transparent 34%),radial-gradient(circle at 95% 15%,#0b2922 0,transparent 28%),var(--bg)}
+[data-t=legion] nav{background:color-mix(in srgb,var(--s) 88%,transparent);backdrop-filter:blur(16px);border-color:color-mix(in srgb,var(--a) 20%,var(--b));box-shadow:8px 0 30px #0005}
+[data-t=legion] nav button{border:1px solid transparent;transition:background .2s,border-color .2s,transform .2s}
+[data-t=legion] nav button:hover{border-color:color-mix(in srgb,var(--a) 35%,transparent);transform:translateX(2px)}
+[data-t=legion] nav button.on{box-shadow:0 0 22px color-mix(in srgb,var(--a) 22%,transparent)}
+[data-t=legion] .tw,[data-t=legion] .qd,[data-t=legion] .kp,[data-t=legion] .rpt-chart{background:linear-gradient(145deg,color-mix(in srgb,var(--s) 94%,transparent),color-mix(in srgb,var(--s2) 76%,transparent));border-color:color-mix(in srgb,var(--a) 18%,var(--b));box-shadow:0 12px 34px #0004,0 0 26px color-mix(in srgb,var(--a) 5%,transparent)}
+[data-t=legion] .btn.p{box-shadow:0 0 20px color-mix(in srgb,var(--a) 22%,transparent)}
+[data-t=legion] .chart-grid{stroke:color-mix(in srgb,var(--a) 35%,var(--b));opacity:.75}
+[data-t=legion] .pw>svg{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--a) 35%,transparent))}
+@media(prefers-reduced-motion:no-preference){[data-t=legion] .tw,[data-t=legion] .qd,[data-t=legion] .kp{animation:legion-rise .35s ease both}@keyframes legion-rise{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:none}}}
 .tk.task-priority-0 span{font-size:17px;font-weight:700;line-height:1.35}.tk.task-priority-1 span,.tk.task-priority-2 span{font-size:15px;font-weight:600;line-height:1.4}.tk.task-priority-3 span{font-size:14px;font-weight:500;line-height:1.4}.tk.task-priority-4 span{font-size:13px;font-weight:400;line-height:1.4}.tk.task-priority span small{font-size:11px!important;font-weight:400!important;line-height:1.3}
 .stock-build-row{cursor:pointer}.stock-build-row:hover td{background:color-mix(in srgb,var(--a) 7%,var(--s))}
 .journal-details{margin-top:7px}.journal-details summary{color:var(--a);cursor:pointer;font-size:12px;font-weight:600}.journal-details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;margin:8px 0 2px;padding:10px;border:1px solid var(--b);border-radius:8px;background:var(--bg);font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
@@ -491,7 +508,7 @@ const defaultState=()=>({
  stockGroup:'Сборка ПК',partSaleGroup:'Продажи',partSaleCategory:'Комплектующие',
  categories:{e:JSON.parse(JSON.stringify(DEFAULT_EXP)),i:JSON.parse(JSON.stringify(DEFAULT_INC))},
  hiddenCategories:{e:[],i:[]},hiddenGroups:{e:[],i:[]},
- set:{theme:'auto',year:new Date().getFullYear(),backup:'',debtsInvestments:true,hideTaskNotes:false,otherTabs:[],autoBackupEnabled:false,autoBackupInterval:'daily',autoBackupRetention:5,autoBackupLastAt:'',hotkeys:DEFAULT_HOTKEYS.map(item=>({...item}))}
+ set:{theme:'auto',legionTheme:{accent:'#79f1d0',surface:'#0b1210',background:'#050806',radius:14},settingsTab:'general',year:new Date().getFullYear(),backup:'',debtsInvestments:true,hideTaskNotes:false,otherTabs:[],autoBackupEnabled:false,autoBackupInterval:'daily',autoBackupRetention:5,autoBackupLastAt:'',hotkeys:DEFAULT_HOTKEYS.map(item=>({...item}))}
 });
 let S=defaultState(),V={tab:'home',assetsTab:'debts',showArchivedAssets:false,txMenuOpen:false,hotkeyCaptureId:'',calendar:{year:new Date().getFullYear(),month:new Date().getMonth()},s:{type:'',q:'',av:false,problemOnly:false,showZero:false,from:'',to:''},b:{st:'',q:'',from:'',to:''},t:{k:'',q:'',m:'',cat:'',grp:'',acc:''},report:'expenses'},dip;
 let TELEGRAM_UI={baseUrl:normalizeLocalTelegramBase(location.origin)||'http://127.0.0.1:43127',checked:false,checkedAt:0,checking:false,busy:false,connected:false,status:null,diagnostics:null,messages:[],activity:[],activityOffset:0,activityHasMore:false,activityLoading:false,activityFilters:{search:'',status:'all',action:'all'},latency:null,botProfile:null,botProfileError:'',recovery:null,allowlist:[],allowlistLoading:false,allowlistDirty:false,error:'',messagesExpanded:false,activityExpanded:false};
@@ -1056,7 +1073,8 @@ const save=()=>{
 const toast=m=>{const t=document.createElement('div');t.className='ts';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2200)};
 const systemThemeQuery=typeof window.matchMedia==='function'?window.matchMedia('(prefers-color-scheme: dark)'):null;
 const resolveTheme=(mode,systemDark)=>mode==='auto'?(systemDark?'dark':'light'):mode;
-const theme=()=>{document.documentElement.dataset.t=resolveTheme(S.set.theme,!!(systemThemeQuery&&systemThemeQuery.matches))};
+const applyLegionVars=()=>{const v=S.set.legionTheme||{};const root=document.documentElement;if(S.set.theme==='legion'){root.style.setProperty('--a',v.accent||'#79f1d0');root.style.setProperty('--s',v.surface||'#0b1210');root.style.setProperty('--bg',v.background||'#050806');root.style.setProperty('--radius',(Math.max(8,Math.min(24,+v.radius||14)))+'px')}else{['--radius'].forEach(k=>root.style.removeProperty(k))}};
+const theme=()=>{document.documentElement.dataset.t=resolveTheme(S.set.theme,!!(systemThemeQuery&&systemThemeQuery.matches));applyLegionVars()};
 if(systemThemeQuery){const onSystemThemeChange=()=>{if(S.set.theme==='auto')theme()};if(typeof systemThemeQuery.addEventListener==='function')systemThemeQuery.addEventListener('change',onSystemThemeChange);else if(typeof systemThemeQuery.addListener==='function')systemThemeQuery.addListener(onSystemThemeChange)}
 /* расчёты */
 const used=b=>S.builds.reduce((n,x)=>n+(x.lines||[]).filter(l=>l.batchId==b.id).reduce((m,l)=>m+(+l.qty||0),0),0);
@@ -4643,6 +4661,20 @@ function syncTransactionOverflow(){
  document.documentElement.style.overflowY=value;document.body.style.overflowY=value;
 }
 window.addEventListener('resize',syncTransactionOverflow);
+function enhanceSettings(host){
+ if(!host||host.dataset.tabsReady)return;
+ host.dataset.tabsReady='1';
+ const themeSelect=host.querySelector('select[data-f="theme"]');if(themeSelect&&!themeSelect.querySelector('option[value="legion"]'))themeSelect.insertAdjacentHTML('beforeend','<option value="legion">Legion</option>');if(themeSelect)themeSelect.value=S.set.theme;
+ const tabs=[['general','Общее'],['appearance','Оформление'],['data','Данные'],['catalogs','Справочники'],['updates','Обновления']];
+ const bar=document.createElement('div');bar.className='settings-tabs';bar.innerHTML=tabs.map(([id,label])=>'<button class="btn" type="button" data-settings-tab="'+id+'">'+label+'</button>').join('');host.prepend(bar);
+ const panels={general:[],appearance:[],data:[],catalogs:[],updates:[]};
+ [...host.children].slice(1).forEach(el=>{if(el.matches('.ft'))return;const text=(el.textContent||'').toLowerCase();let group='general';if(text.includes('тема')||text.includes('legion'))group='appearance';else if(text.includes('резервн')||text.includes('хранилищ')||text.includes('excel')||text.includes('csv')||text.includes('демо-данн'))group='data';else if(text.includes('кассы')||text.includes('категори'))group='catalogs';else if(text.includes('обновления')||text.includes('установка приложения'))group='updates';panels[group].push(el)});
+ Object.entries(panels).forEach(([id,items])=>{const panel=document.createElement('div');panel.className='settings-tab-panel';panel.dataset.settingsPanel=id;items.forEach(el=>panel.append(el));host.append(panel)});
+ const themeLabel=host.querySelector('label select[data-f="theme"]')?.parentElement;
+ const appearance=host.querySelector('[data-settings-panel="appearance"]');
+ if(appearance&&!appearance.querySelector('.legion-theme-editor')){const v=S.set.legionTheme||{};const box=document.createElement('div');box.className='legion-theme-editor';box.innerHTML='<b>Конструктор стиля Legion</b><div class="theme-preview">Чёрная стеклянная тема с мягким свечением и бирюзовым акцентом</div><label>Акцентный цвет<input type="color" data-f="legion.accent" value="'+esc(v.accent||'#79f1d0')+'"></label><label>Цвет поверхностей<input type="color" data-f="legion.surface" value="'+esc(v.surface||'#0b1210')+'"></label><label>Цвет фона<input type="color" data-f="legion.background" value="'+esc(v.background||'#050806')+'"></label><label>Скругление карточек<input type="range" min="8" max="24" step="1" data-f="legion.radius" value="'+esc(v.radius||14)+'"></label>';appearance.append(box)}
+ const active=S.set.settingsTab||'general';host.querySelectorAll('[data-settings-tab]').forEach(btn=>{btn.classList.toggle('on',btn.dataset.settingsTab===active);btn.onclick=()=>{S.set.settingsTab=btn.dataset.settingsTab;save.skip=1;save();host.querySelectorAll('[data-settings-tab]').forEach(x=>x.classList.toggle('on',x===btn));host.querySelectorAll('[data-settings-panel]').forEach(x=>x.hidden=x.dataset.settingsPanel!==btn.dataset.settingsTab)}});host.querySelectorAll('[data-settings-panel]').forEach(x=>x.hidden=x.dataset.settingsPanel!==active);
+}
 function render(){
  if(APP_LOCKED){renderLegacyUnlockScreen();return}
  const mainNav=document.querySelector('nav');if(mainNav)mainNav.hidden=!!APP_FATAL_ERROR;
@@ -4654,6 +4686,7 @@ function render(){
  if(V.tab==='telegram'&&TELEGRAM_UI.connected)void refreshTelegramAllowlist();
  if(V.tab==='telegram'&&TELEGRAM_UI.connected){const dashboard=$('#m .tg-dashboard');if(dashboard&&!dashboard.querySelector('[data-tg-allow-panel]'))dashboard.insertAdjacentHTML('beforeend',telegramAllowlistPanelHtml())}
  if(V.tab==='set'){const host=$('#m .settings-page');if(host&&!host.querySelector('[data-auto-backup-settings]'))host.insertAdjacentHTML('afterbegin','<section data-auto-backup-settings><div class="hd"><b>Автоматическое резервное копирование</b><span class="mu">Проверяется при запуске Buildbook</span></div><label class="setting-toggle"><span>Включить автокопирование</span><span class="toggle-switch"><input type="checkbox" role="switch" data-f="autoBackupEnabled" '+(S.set.autoBackupEnabled?'checked':'')+'><i aria-hidden="true"></i></span></label><div class="g2"><label>Период<select data-f="autoBackupInterval">'+opt([['daily','Каждый день'],['weekly','Раз в неделю'],['monthly','Раз в месяц']],S.set.autoBackupInterval)+'</select></label><label>Хранить последних копий<input type="number" min="1" max="20" step="1" data-f="autoBackupRetention" value="'+esc(S.set.autoBackupRetention)+'"></label></div><p class="mu">При запуске в выбранный период создаётся копия. Старые копии удаляются автоматически. Сейчас сохранено: '+readAutomaticBackups().length+'.</p><button class="btn p" data-a="auto-backup-now">Создать копию сейчас</button></section>')}
+ if(V.tab==='set'){const host=$('#m .settings-page');enhanceSettings(host)}
  if(V.tab==='tx'&&!document.querySelector('[data-a="tg-sync-tx"]')){
   const heading=$('#m .transaction-page .hd');
   if(heading){const button=document.createElement('button');button.className='btn';button.dataset.a='tg-sync-tx';button.textContent='Получить данные из Telegram';heading.append(button)}
@@ -4901,7 +4934,7 @@ document.addEventListener('click',e=>{
  const installer=e.target.closest('a[href*="install-buildbook.ps1"]');if(installer){e.preventDefault();downloadWindowsInstallerBundle();return}
  const a=e.target.closest('[data-a]');if(a){const menu=a.closest('.tx-action-menu');if(menu){V.txMenuOpen=false;menu.hidden=true}act(a.dataset.a,a.dataset.id)}
 });
-document.addEventListener('input',e=>{const k=e.target.dataset.f;if(!k)return;const v=e.target.type=='checkbox'?e.target.checked:e.target.value;if(k=='year'){S.set.year=+v;save.skip=1;save()}else if(k=='theme'){S.set.theme=v;save.skip=1;save();theme()}else if(k=='debtsInvestments'){S.set.debtsInvestments=!!v;save.skip=1;save()}else if(k=='layoutEdit'){S.set.layoutEdit=!!v;save.skip=1;save()}else if(k=='autoBackupEnabled'){S.set.autoBackupEnabled=!!v;save.skip=1;save()}else if(k=='autoBackupInterval'){S.set.autoBackupInterval=['daily','weekly','monthly'].includes(v)?v:'daily';save.skip=1;save()}else if(k=='autoBackupRetention'){S.set.autoBackupRetention=Math.min(20,Math.max(1,Math.floor(+v||5)));trimAutomaticBackups();save.skip=1;save()}else{const[a,b]=k.split('.');V[a][b]=v}render();const n=document.querySelector(`[data-f="${k}"]`);if(n&&n.type!='checkbox'&&n.tagName!='SELECT'){n.focus();try{n.setSelectionRange(999,999)}catch(_){}}});
+document.addEventListener('input',e=>{const k=e.target.dataset.f;if(!k)return;const v=e.target.type=='checkbox'?e.target.checked:e.target.value;if(k=='year'){S.set.year=+v;save.skip=1;save()}else if(k=='theme'){S.set.theme=v;save.skip=1;save();theme()}else if(k.startsWith('legion.')){const key=k.slice(7);S.set.legionTheme=S.set.legionTheme||{};S.set.legionTheme[key]=key==='radius'?Math.max(8,Math.min(24,+v||14)):v;save.skip=1;save();theme()}else if(k=='debtsInvestments'){S.set.debtsInvestments=!!v;save.skip=1;save()}else if(k=='layoutEdit'){S.set.layoutEdit=!!v;save.skip=1;save()}else if(k=='autoBackupEnabled'){S.set.autoBackupEnabled=!!v;save.skip=1;save()}else if(k=='autoBackupInterval'){S.set.autoBackupInterval=['daily','weekly','monthly'].includes(v)?v:'daily';save.skip=1;save()}else if(k=='autoBackupRetention'){S.set.autoBackupRetention=Math.min(20,Math.max(1,Math.floor(+v||5)));trimAutomaticBackups();save.skip=1;save()}else{const[a,b]=k.split('.');V[a][b]=v}render();const n=document.querySelector(`[data-f="${k}"]`);if(n&&n.type!='checkbox'&&n.tagName!='SELECT'){n.focus();try{n.setSelectionRange(999,999)}catch(_){}}});
 document.addEventListener('change',e=>{
  if(e.target.matches('[data-hostimport]')){
   const file=e.target.files[0];e.target.value='';
