@@ -787,17 +787,10 @@ async function load(){
  const previousState=storedState?JSON.stringify(storedState):'';
  STARTUP_STAGE='migrating-profile';
  const migrated=migrateState(storedState||defaultState());
- S=migrated.state;
- LOG=Array.isArray(storedLog)?storedLog:[];
  STARTUP_STAGE='loading-photos';
- PH=await restorePhotoBlobs(storedPhotos||{});
- EXP=S.categories.e;INC=S.categories.i;
- T=(EXP[S.stockGroup]||[]).filter(x=>x!=='Компы и другое');
- normalizeStock();
- const currentState=JSON.stringify(S);
- last=currentState;
- const journalMigrated=migrateLegacyJournalEntries(currentState);
- const needsWrite=removedLegacyProtection||!storedState||migrated.migrated||previousState!==currentState||!storedLog||!storedPhotos||journalMigrated;
+ const photos=await restorePhotoBlobs(storedPhotos||{});
+ const journalMigrated=applyProfileSnapshot(migrated.state,storedLog,photos);
+ const needsWrite=removedLegacyProtection||!storedState||migrated.migrated||previousState!==last||!storedLog||!storedPhotos||journalMigrated;
  if(needsWrite&&!storageConflict){
   STARTUP_STAGE='saving-migrated-profile';
   const photoBlobs=await photosAsBinary(PH);
@@ -811,6 +804,16 @@ async function load(){
  }
  storageDirty=false;
  STARTUP_STAGE='ready';
+}
+function applyProfileSnapshot(state,logs,photos){
+ S=state;
+ LOG=Array.isArray(logs)?logs:[];
+ PH=photos;
+ EXP=S.categories.e;INC=S.categories.i;
+ T=(EXP[S.stockGroup]||[]).filter(x=>x!=='Компы и другое');
+ normalizeStock();
+ last=JSON.stringify(S);
+ return migrateLegacyJournalEntries(last);
 }
 const lbl=(a,b)=>{const A=JSON.parse(a),B=JSON.parse(b),N={batches:'партия',builds:'сборка',tx:'операция',tasks:'задача'};for(const k in N){const x=(A[k]||[]).length,y=(B[k]||[]).length;if(y>x)return'Добавлено: '+N[k];if(y<x)return'Удалено: '+N[k]}return'Изменение данных'};
 function persistCurrent(){
@@ -3922,7 +3925,7 @@ async function controlTelegramService(action){
   return;
  }
  const labels={start:'запустить',stop:'остановить',restart:'перезапустить'};
- if(!confirm('Вы действительно хотите '+labels[action]+' Telegram-сервис?'))return;
+ if(action!=='start'&&!confirm('Вы действительно хотите '+labels[action]+' Telegram-сервис?'))return;
  TELEGRAM_UI.busy=true;TELEGRAM_UI.error='';render();
  try{
   const result=await localTelegramRequest('/api/telegram/'+action,{method:'POST'});
@@ -4082,20 +4085,6 @@ async function telegramCommandsEditor(){
 }
 async function telegramSetupWizard(){
  if(!TELEGRAM_UI.connected){toast('Сначала подключите локальный хост Buildbook.');return}
- if(STORAGE_MODE!=='canonical'){
-  alert('Перед настройкой Telegram сначала перенесите профиль в локальное файловое хранилище. Откройте «Настройки» → «Локальное хранилище», нажмите «Экспорт для локального хоста», подключите локальный хост, затем выберите «Проверить файл переноса» и подтвердите переключение на файловый профиль. Исходная база IndexedDB останется нетронутой.');
-  return;
- }
- try{
-  const currentProfile=await localTelegramRequest('/api/profile');
-  if(!currentProfile?.profile?.state){
-   alert('Локальный файловый профиль пока пуст. Сначала перенесите в него данные через «Настройки» → «Локальное хранилище» → «Экспорт для локального хоста» и «Проверить файл переноса».');
-   return;
-  }
- }catch(error){
-  alert(error.message||'Не удалось проверить локальный файловый профиль. Обновите подключение и повторите попытку.');
-  return;
- }
  const draftKey='buildbook.telegram.setup-progress.v1';
  const readDraft=()=>{
   try{
@@ -4978,11 +4967,37 @@ async function initializeCanonicalStorage(){
  const canonical=await repository.readProfile();
  if(!canonical.state)throw new Error('Файловый профиль локального хоста пуст. Сначала вернитесь в IndexedDB, подключите локальный хост и импортируйте резервную копию профиля в настройках.');
 }
+let canonicalRefreshRunning=false;
+function canRefreshCanonicalProfile(){
+ return !document.hidden&&!storageDirty&&!storageConflict&&!APP_FATAL_ERROR
+  &&!document.querySelector('.ov')&&!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
+}
+async function refreshCanonicalProfile(){
+ if(canonicalRefreshRunning||!canRefreshCanonicalProfile())return;
+ canonicalRefreshRunning=true;
+ try{
+  const revision=await canonicalRuntime.client.readRevision();
+  if(revision<=storageRevision||!canRefreshCanonicalProfile())return;
+  const profile=await repository.readProfile();
+  if(!profile.state||profile.state.set?.fieldProtection?.enabled||profile.revision<=storageRevision)return;
+  const migrated=migrateState(profile.state);
+  const photos=await restorePhotoBlobs(profile.photos||{});
+  if(profile.revision<=storageRevision||!canRefreshCanonicalProfile())return;
+  applyProfileSnapshot(migrated.state,profile.logs,photos);
+  storageRevision=profile.revision;
+  theme();render();
+ }catch{
+  // Retry on the next tick. Writes still verify the server revision.
+ }finally{
+  canonicalRefreshRunning=false;
+ }
+}
 APP_READY=(async()=>{
  try{
   await initializeCanonicalStorage();
   await load();
   theme();render();
+  if(canonicalRuntime)setInterval(refreshCanonicalProfile,2000);
   if(isLocalHostOrigin()&&STORAGE_MODE!=='canonical')void autoConnectLocalHost();
   if(navigator.storage&&navigator.storage.persist&&STORAGE_MODE==='indexeddb')navigator.storage.persist().catch(()=>{});
   return true;

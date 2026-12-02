@@ -14,13 +14,6 @@ export async function configureTelegramHost({
   const bot = await botApi.getMe(token);
   if (String(token.split(':', 1)[0]) !== bot.id) throw new Error('Telegram returned a mismatched bot identity.');
 
-  const stored = await profileStore.read();
-  if (!stored?.profile?.state || typeof stored.profile.state !== 'object') {
-    const error = new Error('Сначала подключите и заполните канонический файловый профиль Buildbook.');
-    error.code = 'BUILD_BOOK_PROFILE_NOT_READY';
-    throw error;
-  }
-
   const dataDir = dirname(profilePath);
   const candidateEnv = {
     ...env,

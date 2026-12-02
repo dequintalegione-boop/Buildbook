@@ -8,6 +8,12 @@ import {
 } from './telegram-finance-command.mjs';
 import { formatTelegramMoney, formatTelegramMonthSummary, telegramMonthKey } from './telegram-month-stats.mjs';
 
+const INCOME_BUTTON = 'Добавить доход';
+const EXPENSE_BUTTON = 'Добавить расход';
+const STATS_BUTTON = 'Статистика';
+const HELP_BUTTON = 'Справка';
+const keyboard = [[INCOME_BUTTON, EXPENSE_BUTTON], [STATS_BUTTON, HELP_BUTTON]];
+
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -36,9 +42,19 @@ export function createTelegramCommandAdapter({
 
   return async function applyTelegramCommand({ update, idempotencyKey } = {}) {
     const settings = await getCommandSettings();
+    const text = update?.message?.text;
+    if (text === INCOME_BUTTON || text === EXPENSE_BUTTON) {
+      const income = text === INCOME_BUTTON;
+      const key = income ? 'income' : 'expense';
+      if (settings?.[key] !== true) {
+        return { operationId: 'disabled:' + key + ':' + idempotencyKey, reply: text + ' — отключено в настройках Buildbook.' };
+      }
+      const example = income ? '/доход 1250 Продажа' : '/расход 450 Закупка';
+      return { operationId: 'help:' + idempotencyKey, reply: 'Отправьте сумму и описание в таком формате:\n' + example };
+    }
     let command;
     try {
-      command = classifyTelegramCommand(update?.message?.text);
+      command = classifyTelegramCommand(text === STATS_BUTTON ? '/stats' : text === HELP_BUTTON ? '/help' : text);
     } catch (error) {
       error.permanent = true;
       if (typeof error.reply !== 'string' || !error.reply.trim()) error.reply = TELEGRAM_HELP_TEXT;
@@ -55,7 +71,7 @@ export function createTelegramCommandAdapter({
     }
     if (command.type === 'help') {
       if (settings?.help === false) return { operationId: 'disabled:help:' + idempotencyKey, reply: 'Команда помощи отключена в настройках Buildbook.' };
-      return { operationId: 'help:' + idempotencyKey, reply: TELEGRAM_HELP_TEXT };
+      return { operationId: 'help:' + idempotencyKey, reply: TELEGRAM_HELP_TEXT, keyboard };
     }
     if (command.type === 'stats') {
       if (settings?.stats !== true) return { operationId: 'disabled:stats:' + idempotencyKey, reply: 'Команда статистики отключена в настройках Buildbook.' };

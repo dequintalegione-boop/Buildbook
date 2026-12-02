@@ -8,6 +8,7 @@ import { createLocalApiServer } from '../host/local-api.mjs';
 import { createLocalProfileClient } from '../host/local-profile-client.mjs';
 import { createProfileRepositoryAdapter } from '../host/profile-repository-adapter.mjs';
 import { createProfileFinanceAdapter } from '../host/profile-finance-adapter.mjs';
+import { createCanonicalProfileRuntime } from '../client/canonical-profile-runtime.mjs';
 
 const TOKEN = 'integration-test-token-that-is-long-enough-123456';
 
@@ -40,6 +41,7 @@ test('browser repository and Telegram finance adapter share one canonical profil
     });
     await client.connectSession();
     const repository = createProfileRepositoryAdapter(client);
+    const liveProfile = createCanonicalProfileRuntime({ baseUrl, fetchImpl });
     const financeAdapter = createProfileFinanceAdapter({
       profileStore: store,
       buildTransaction: async () => ({
@@ -70,6 +72,7 @@ test('browser repository and Telegram finance adapter share one canonical profil
       appProfile.photos || {},
       appProfile.revision,
     );
+    assert.equal(await liveProfile.client.readRevision(), appRevision);
 
     const telegramResult = await financeAdapter({
       update: { update_id: 88, message: { text: '/доход 250 Оплата через Telegram' } },
@@ -77,6 +80,7 @@ test('browser repository and Telegram finance adapter share one canonical profil
     });
 
     const canonical = await client.readProfile();
+    assert.equal(await liveProfile.client.readRevision(), telegramResult.revision);
     assert.equal(appRevision, 2);
     assert.equal(telegramResult.revision, 3);
     assert.equal(canonical.revision, 3);

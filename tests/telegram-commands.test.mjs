@@ -64,6 +64,11 @@ test('finance amount parser accepts the configured maximum and rejects amounts a
 });
 
 test('classifier accepts help, stats and finance, and stays quiet for plain text', () => {
+  assert.deepEqual(classifyTelegramCommand('закупка 450 SSD'), { type: 'finance' });
+  assert.deepEqual(parseTelegramFinanceCommand('закупка 450 SSD'), { kind: 'e', amount: 450, desc: 'SSD' });
+  assert.equal(classifyTelegramCommand('закупка запланирована'), null);
+  assert.deepEqual(classifyTelegramCommand('/ start'), { type: 'help' });
+  assert.equal(classifyTelegramCommand('/ income 100 test'), null);
   assert.deepEqual(classifyTelegramCommand('/help'), { type: 'help' });
   assert.deepEqual(classifyTelegramCommand('/статистика'), { type: 'stats', month: null });
   assert.deepEqual(classifyTelegramCommand('/stats 2026-11'), { type: 'stats', month: '2026-11' });
@@ -73,6 +78,22 @@ test('classifier accepts help, stats and finance, and stays quiet for plain text
   assert.equal(parseTelegramFinanceCommand('/расход@anotherbot 10 Текст'), null);
   assert.throws(() => classifyTelegramCommand('/статистика ноябрь'), /ГГГГ-ММ/);
   assert.throws(() => classifyTelegramCommand('/unknown'), /Неизвестная команда/);
+});
+
+test('Telegram keyboard actions provide help and prompts without writing transactions', async () => {
+  const store = makeStore(profile);
+  const apply = createTelegramCommandAdapter({
+    profileStore: store,
+    getCommandSettings: async () => ({ income: true, expense: true, stats: true, help: true }),
+  });
+  const tap = text => apply({ update: { message: { text } }, idempotencyKey: '123456:60' });
+  const { keyboard } = await tap('/start');
+  assert.deepEqual(keyboard, [['Добавить доход', 'Добавить расход'], ['Статистика', 'Справка']]);
+  assert.deepEqual((await tap('Справка')).keyboard, keyboard);
+  assert.match((await tap('Добавить доход')).reply, /\/доход 1250/);
+  assert.match((await tap('Добавить расход')).reply, /\/расход 450/);
+  assert.match((await tap('Статистика')).reply, /Доходы:/);
+  assert.equal(store.snapshot().revision, 1);
 });
 
 test('finance command commits once and returns a confirmation reply', async () => {

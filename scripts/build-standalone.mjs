@@ -6,7 +6,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const htmlPath = resolve(root, 'index.html');
 const outputPath = resolve(root, 'Buildbook-standalone.html');
 
-const html = await readFile(htmlPath, 'utf8');
+const html = (await readFile(htmlPath, 'utf8')).replace(/\r\n/g, '\n');
 
 function inlinePayload(id, source) {
   const encoded = Buffer.from(source, 'utf8').toString('base64');
@@ -48,7 +48,7 @@ for (let index = matches.length - 1; index >= 0; index -= 1) {
     throw new Error(`Script dependency escapes the project root: ${sourcePath}`);
   }
 
-  const source = await readFile(absolutePath, 'utf8');
+  const source = (await readFile(absolutePath, 'utf8')).replace(/\r\n/g, '\n');
   const id = `buildbook-script-payload-${index}`;
   standalone = standalone.slice(0, match.index)
     + inlinePayload(id, source)

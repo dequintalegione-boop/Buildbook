@@ -1264,6 +1264,15 @@ export function createLocalApiServer({ profileStore, accessToken, getTelegramSta
       }
       return;
     }
+    if (request.method === 'GET' && pathname === '/api/profile/revision') {
+      try {
+        const revision = await profileStore.readRevision();
+        send(response, 200, { revision });
+      } catch {
+        send(response, 500, { error: 'Не удалось прочитать ревизию профиля.' });
+      }
+      return;
+    }
     if (request.method === 'GET' && pathname === '/api/profile') {
       try {
         send(response, 200, await profileStore.read());

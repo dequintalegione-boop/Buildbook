@@ -14,7 +14,7 @@ export function createTelegramReplySender({ botToken, fetchImpl = globalThis.fet
     throw new RangeError('Telegram reply timeout must be an integer between 1 and 120000 milliseconds.');
   }
 
-  return async function sendReply({ chatId, text, replyToMessageId } = {}) {
+  return async function sendReply({ chatId, text, replyToMessageId, keyboard } = {}) {
     const chat = String(chatId ?? '');
     if (!/^\d{1,16}$/.test(chat) || !Number.isSafeInteger(Number(chat)) || String(Number(chat)) !== chat || Number(chat) <= 0) {
       throw new TypeError('Telegram reply requires a canonical numeric chat ID.');
@@ -26,6 +26,11 @@ export function createTelegramReplySender({ botToken, fetchImpl = globalThis.fet
       chat_id: Number(chat),
       text,
       disable_web_page_preview: true,
+    };
+    if (keyboard) body.reply_markup = {
+      keyboard: keyboard.map(row => row.map(text => ({ text }))),
+      resize_keyboard: true,
+      is_persistent: true,
     };
     if (Number.isSafeInteger(replyToMessageId) && replyToMessageId >= 0) {
       body.reply_to_message_id = replyToMessageId;

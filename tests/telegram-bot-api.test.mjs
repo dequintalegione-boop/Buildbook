@@ -22,20 +22,15 @@ test('setup rejects webhooks and the configured bot writes only trusted commands
     const env = {};
     const profilePath = join(appRoot, 'profile.json');
     const profileStore = createProfileStore(profilePath);
-    await profileStore.write({
-      state: { tx: [], accounts: [{ id: 'cash' }], categories: { i: { 'Заработок': ['Другое'] } } },
-      logs: [],
-      photos: {},
-    }, 0);
     let webhookUrl = 'https://other.example/private-webhook';
     const committed = Promise.withResolvers();
     const replies = [];
     const update = (id, user) => ({ update_id: id, message: {
-      message_id: id, from: { id: user }, chat: { id: user, type: 'private' }, text: '/доход 250 Проверка',
+      message_id: id, from: { id: user }, chat: { id: user, type: 'private' }, text: 'закупка 250 SSD',
     } });
     const options = {
       appRoot, env, token, userId: '1001', profilePath, profileStore,
-      getCommandSettings: async () => ({ income: true }),
+      getCommandSettings: async () => ({ expense: true }),
       onEvent: event => { if (event.action === 'telegram_operation_committed') committed.resolve(); },
       onError: error => committed.reject(error),
       fetchImpl: async (url, request) => {
@@ -71,6 +66,11 @@ test('setup rejects webhooks and the configured bot writes only trusted commands
     assert.equal(configured.telegram.service.running, false);
     assert.equal(env.BUILDBOOK_TELEGRAM_ALLOWED_USER_IDS, '1001');
     assert.equal(env.BUILDBOOK_TELEGRAM_ENABLED, 'false');
+    await profileStore.write({
+      state: { tx: [], accounts: [{ id: 'cash' }], categories: { e: { 'Общие расходы': ['Еда'] } } },
+      logs: [],
+      photos: {},
+    }, 0);
     const timer = setTimeout(() => committed.reject(new Error('Telegram command did not complete')), 5000);
     try {
       configured.telegram.service.start();
@@ -81,9 +81,11 @@ test('setup rejects webhooks and the configured bot writes only trusted commands
     }
     const { profile } = await profileStore.read();
     assert.equal(profile.state.tx.length, 1);
+    assert.equal(profile.state.tx[0].kind, 'e');
+    assert.equal(profile.state.tx[0].desc, 'SSD');
     assert.equal(profile.state.tx[0].amount, 250);
     assert.deepEqual(replies.map(reply => reply.chat_id), [1001]);
-    assert.match(replies[0].text, /Доход .* записан/);
+    assert.match(replies[0].text, /Расход .* записан/);
   } finally {
     await rm(appRoot, { recursive: true, force: true });
   }

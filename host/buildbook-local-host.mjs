@@ -153,6 +153,12 @@ export function createBuildbookLocalHost({ env = process.env, fetchImpl = global
   let recoveryStatusCache = null;
   let recoveryStatusAt = 0;
   const telegramBotApi = createTelegramBotApi({ fetchImpl });
+  async function requireTelegramProfile() {
+    const stored = await profileStore.read();
+    if (!stored?.profile?.state) {
+      throw new Error('Перед запуском Telegram подключите файловый профиль в разделе «Настройки → Локальное хранилище».');
+    }
+  }
   function createConfiguredTelegram(config) {
     for (const path of [config.inboxPath, config.offsetPath, config.instanceLockPath]) {
       if (normalizedProfilePaths.has(resolve(path).toLowerCase())) throw new TypeError('Telegram inbox/offset/lock paths must not overlap the canonical profile or its lock.');
@@ -165,6 +171,7 @@ export function createBuildbookLocalHost({ env = process.env, fetchImpl = global
     getTelegramStatus: () => telegram ? { ...telegram.getStatus(), enabled: telegramEnabled, configured: true } : { enabled: false, configured: false, running: false },
     startTelegram: async () => {
       if (!telegram) throw new Error('Telegram не настроен. Сначала выполните мастер настройки.');
+      await requireTelegramProfile();
       await updateTelegramEnvFile({ envFile: resolve(appRoot, '.env'), values: { BUILDBOOK_TELEGRAM_ENABLED: 'true' } });
       env.BUILDBOOK_TELEGRAM_ENABLED = 'true';
       telegramEnabled = true;
@@ -180,6 +187,7 @@ export function createBuildbookLocalHost({ env = process.env, fetchImpl = global
     },
     restartTelegram: async () => {
       if (!telegram) throw new Error('Telegram не настроен. Сначала выполните мастер настройки.');
+      await requireTelegramProfile();
       await telegram.service.stop();
       await updateTelegramEnvFile({ envFile: resolve(appRoot, '.env'), values: { BUILDBOOK_TELEGRAM_ENABLED: 'true' } });
       env.BUILDBOOK_TELEGRAM_ENABLED = 'true';

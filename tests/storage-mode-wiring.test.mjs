@@ -177,14 +177,12 @@ test('production Telegram UI does not display a developer revision marker', () =
 });
 
 
-test('Telegram setup wizard checks canonical profile before asking for the bot token', () => {
+test('Telegram setup wizard opens directly without requiring a profile transfer', () => {
   const start = html.indexOf('async function telegramSetupWizard()');
   const end = html.indexOf('async function closeTelegramSession()', start);
   const wizard = html.slice(start, end);
-  assert.match(wizard, /STORAGE_MODE!=='canonical'/);
-  assert.match(wizard, /localTelegramRequest\('\/api\/profile'\)/);
-  assert.match(wizard, /Локальный файловый профиль пока пуст/);
-  assert.ok(wizard.indexOf('/api/profile') < wizard.indexOf('const tokenBody='));
+  assert.doesNotMatch(wizard, /STORAGE_MODE|\/api\/profile/);
+  assert.match(wizard, /modal\('Мастер подключения Telegram',tokenBody/);
 });
 
 

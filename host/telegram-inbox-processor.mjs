@@ -75,7 +75,7 @@ export function createTelegramInboxProcessor({ inbox, applyUpdate, deliverReply,
     }
   }
 
-  async function sendReply(item, text) {
+  async function sendReply(item, text, keyboard) {
     if (!text || typeof deliverReply !== 'function') return false;
     if (typeof text !== 'string' || !text.trim() || text.length > 3500) {
       const error = new Error('Telegram reply was rejected before sending.');
@@ -86,13 +86,14 @@ export function createTelegramInboxProcessor({ inbox, applyUpdate, deliverReply,
       chatId: item.userId,
       text,
       replyToMessageId: item.validatedUpdate?.message?.message_id,
+      ...(keyboard ? { keyboard } : {}),
     });
     return true;
   }
 
-  async function deliverReplyOnce(item, text) {
+  async function deliverReplyOnce(item, text, keyboard) {
     if (item.replyDeliveredAt) return;
-    if (await sendReply(item, text)) {
+    if (await sendReply(item, text, keyboard)) {
       requireTransition(await inbox.markReplyDelivered(item.id), 'reply-delivered');
       item.replyDeliveredAt = new Date().toISOString();
     }
@@ -139,7 +140,7 @@ export function createTelegramInboxProcessor({ inbox, applyUpdate, deliverReply,
         // local failure do not intentionally send the same reply again. A crash
         // between Telegram accepting the message and this durable transition is
         // still ambiguous; Telegram does not provide an idempotency key for sends.
-        await deliverReplyOnce(item, typeof result?.reply === 'string' ? result.reply : '');
+        await deliverReplyOnce(item, typeof result?.reply === 'string' ? result.reply : '', result?.keyboard);
         const completed = await inbox.markCompleted(item.id, normalizedOperationId);
         if (completed === false) {
           throw new Error('Telegram inbox item could not be marked completed; retry requires an idempotent domain adapter.');

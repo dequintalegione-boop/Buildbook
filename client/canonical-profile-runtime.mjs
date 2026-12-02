@@ -130,6 +130,13 @@ export function createCanonicalProfileRuntime({
   }
 
   const client = Object.freeze({
+    async readRevision() {
+      const result = await request('/api/profile/revision');
+      if (!Number.isSafeInteger(result?.revision) || result.revision < 0) {
+        throw new Error('Локальный API вернул некорректную ревизию профиля.');
+      }
+      return result.revision;
+    },
     async health() {
       const result = await request('/api/health');
       if (!result || result.ok !== true) throw new Error('Локальный API не подтвердил готовность.');

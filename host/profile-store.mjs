@@ -31,6 +31,7 @@ export function createProfileStore(filePath) {
   if (!isAbsolute(filePath)) throw new TypeError('Путь к файлу профиля должен быть абсолютным.');
   const target = resolve(filePath);
   let queue = Promise.resolve();
+  let latestRevision;
 
   const serialize = (operation) => {
     const result = queue.then(operation, operation);
@@ -93,6 +94,7 @@ export function createProfileStore(filePath) {
         await handle.close();
       }
       await rename(temp, target);
+      latestRevision = value.revision;
       // Persist the directory entry update as well as the file contents. A
       // crash after rename but before this sync can otherwise lose the rename
       // on filesystems that defer directory metadata.
@@ -111,9 +113,16 @@ export function createProfileStore(filePath) {
   }
 
   return Object.freeze({
+    async readRevision() {
+      return serialize(async () => {
+        latestRevision ??= (await readDisk()).revision;
+        return latestRevision;
+      });
+    },
     async read() {
       return serialize(async () => {
         const current = await readDisk();
+        latestRevision = current.revision;
         return { revision: current.revision, profile: current.profile };
       });
     },

@@ -4,6 +4,7 @@ const COMMANDS = new Map([
   ['/income', 'i'],
   ['/расход', 'e'],
   ['/expense', 'e'],
+  ['/закупка', 'e'],
 ]);
 const STATS_COMMANDS = new Set(['/статистика', '/stats', '/месяц']);
 const HELP_COMMANDS = new Set(['/help', '/start', '/справка', '/старт']);
@@ -12,6 +13,7 @@ export const TELEGRAM_HELP_TEXT = [
   'Команды Buildbook:',
   '/доход 1250 Описание',
   '/расход 450 Описание',
+  'закупка 450 SSD — записать закупку как расход',
   '/статистика — доходы и расходы за текущий месяц',
   '/статистика 2026-11 — за выбранный месяц',
   '/месяц 2026-11 — за выбранный месяц',
@@ -27,7 +29,8 @@ function commandError(message, code = 'INVALID_TELEGRAM_FINANCE_COMMAND') {
 
 function splitCommand(text) {
   if (typeof text !== 'string') return null;
-  const trimmed = text.trim();
+  const raw = text.trim();
+  const trimmed = /^закупка\s+\d/iu.test(raw) ? '/' + raw : raw;
   if (!trimmed.startsWith('/')) return null;
   // The host does not know its bot username, so do not execute commands
   // explicitly addressed to a possibly different Telegram bot.
@@ -51,6 +54,9 @@ function parseAmount(raw) {
  * permanent error whose reply is safe to send to the allowlisted user.
  */
 export function classifyTelegramCommand(text) {
+  if (typeof text === 'string' && /^\/\s+start$/iu.test(text.trim())) {
+    return Object.freeze({ type: 'help' });
+  }
   const split = splitCommand(text);
   if (!split) return null;
   if (HELP_COMMANDS.has(split.name)) return Object.freeze({ type: 'help' });
