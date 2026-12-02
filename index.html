@@ -154,7 +154,31 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
 [data-t=legion] .btn.p{box-shadow:0 0 20px color-mix(in srgb,var(--a) 22%,transparent)}
 [data-t=legion] .chart-grid{stroke:color-mix(in srgb,var(--a) 35%,var(--b));opacity:.75}
 [data-t=legion] .pw>svg{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--a) 35%,transparent))}
-@media(prefers-reduced-motion:no-preference){[data-t=legion] .tw,[data-t=legion] .qd,[data-t=legion] .kp{animation:legion-rise .35s ease both}@keyframes legion-rise{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:none}}}
+@media(prefers-reduced-motion:no-preference){
+ [data-t=legion] #m{animation:legion-page-in .42s cubic-bezier(.22,1,.36,1) both}
+ [data-t=legion] .tw,[data-t=legion] .qd,[data-t=legion] .kp{animation:legion-rise .45s cubic-bezier(.22,1,.36,1) both;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .25s ease,background .35s ease}
+ [data-t=legion] .tw:hover,[data-t=legion] .qd:hover,[data-t=legion] .kp:hover{transform:translateY(-2px);box-shadow:0 18px 42px #0006,0 0 30px color-mix(in srgb,var(--a) 10%,transparent)}
+ [data-t=legion] .btn{transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .25s ease,border-color .2s ease,background .25s ease}
+ [data-t=legion] .btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px #0004,0 0 16px color-mix(in srgb,var(--a) 10%,transparent)}
+ [data-t=legion] .btn:active{transform:translateY(1px) scale(.97);transition-duration:.08s}
+ [data-t=legion] nav button{transition:transform .28s cubic-bezier(.22,1,.36,1),background .25s ease,border-color .25s ease,color .25s ease}
+ [data-t=legion] nav button.on{animation:legion-nav-glow 2.8s ease-in-out infinite}
+ [data-t=legion] .settings-tab-panel{animation:legion-panel-in .3s cubic-bezier(.22,1,.36,1) both}
+ [data-t=legion] .toggle-switch i{transition:background .28s ease,border-color .28s ease,box-shadow .28s ease}
+ [data-t=legion] .toggle-switch i:after{transition:transform .35s cubic-bezier(.34,1.56,.64,1),background .25s ease,box-shadow .25s ease}
+ [data-t=legion] .toggle-switch input:checked+i{box-shadow:0 0 16px color-mix(in srgb,var(--a) 30%,transparent)}
+ [data-t=legion] .md{animation:legion-modal-in .38s cubic-bezier(.22,1,.36,1) both;backdrop-filter:blur(20px)}
+ [data-t=legion] .ts{animation:legion-toast-in .35s cubic-bezier(.22,1,.36,1) both;box-shadow:0 10px 28px #0006,0 0 22px color-mix(in srgb,var(--a) 18%,transparent)}
+ [data-t=legion] .legion-theme-editor .theme-preview{position:relative;overflow:hidden}
+ [data-t=legion] .legion-theme-editor .theme-preview:after{content:"";position:absolute;inset:-40% -20%;background:linear-gradient(110deg,transparent 35%,color-mix(in srgb,var(--a) 18%,transparent) 50%,transparent 65%);transform:translateX(-70%);animation:legion-shimmer 4.5s ease-in-out infinite;pointer-events:none}
+ @keyframes legion-page-in{from{opacity:0;filter:blur(5px);transform:translateY(6px)}to{opacity:1;filter:none;transform:none}}
+ @keyframes legion-rise{from{opacity:.35;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+ @keyframes legion-panel-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+ @keyframes legion-modal-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+ @keyframes legion-toast-in{from{opacity:0;transform:translate(-50%,12px) scale(.95)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+ @keyframes legion-nav-glow{0%,100%{box-shadow:0 0 14px color-mix(in srgb,var(--a) 14%,transparent)}50%{box-shadow:0 0 24px color-mix(in srgb,var(--a) 28%,transparent)}}
+ @keyframes legion-shimmer{0%,35%{transform:translateX(-70%)}70%,100%{transform:translateX(70%)}}
+}
 .tk.task-priority-0 span{font-size:17px;font-weight:700;line-height:1.35}.tk.task-priority-1 span,.tk.task-priority-2 span{font-size:15px;font-weight:600;line-height:1.4}.tk.task-priority-3 span{font-size:14px;font-weight:500;line-height:1.4}.tk.task-priority-4 span{font-size:13px;font-weight:400;line-height:1.4}.tk.task-priority span small{font-size:11px!important;font-weight:400!important;line-height:1.3}
 .stock-build-row{cursor:pointer}.stock-build-row:hover td{background:color-mix(in srgb,var(--a) 7%,var(--s))}
 .journal-details{margin-top:7px}.journal-details summary{color:var(--a);cursor:pointer;font-size:12px;font-weight:600}.journal-details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;margin:8px 0 2px;padding:10px;border:1px solid var(--b);border-radius:8px;background:var(--bg);font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
