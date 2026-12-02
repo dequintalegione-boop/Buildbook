@@ -4998,8 +4998,9 @@ async function initializeCanonicalStorage(){
 let canonicalRefreshRunning=false;
 let externalTelegramSyncRunning=false;
 function canRefreshCanonicalProfile(){
- return !document.hidden&&!storageDirty&&!storageConflict&&!APP_FATAL_ERROR
-  &&!document.querySelector('.ov')&&!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
+ const editing=document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
+ return !document.hidden&&!storageConflict&&!APP_FATAL_ERROR
+  &&!document.querySelector('.ov')&&!editing&&(V.tab==='tx'||!storageDirty);
 }
 async function refreshCanonicalProfile(){
  if(canonicalRefreshRunning||!canRefreshCanonicalProfile())return;
