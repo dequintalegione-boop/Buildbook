@@ -450,7 +450,8 @@ function hotkeySettingsPanel(){
   return '<div class="hotkey-row"><div class="hotkey-name"><b>'+esc(HOTKEY_ACTION_LABELS[item.action])+'</b><small>'+esc(group?.label||'Действие')+'</small></div><button type="button" class="btn hotkey-key '+(listening?'is-listening':'')+'" data-a="hotkey-listen" data-id="'+esc(item.id)+'">'+(listening?'Нажмите сочетание…':esc(item.combo||'Назначить сочетание'))+'</button><button type="button" class="btn ic" data-a="hotkey-remove" data-id="'+esc(item.id)+'" title="Удалить назначение" aria-label="Удалить назначение">✕</button></div>';
  }).join(''):'<p class="mu">Пока нет назначенных сочетаний. Добавьте действие ниже.</p>';
  const options=HOTKEY_ACTION_GROUPS.map(group=>'<optgroup label="'+esc(group.label)+'">'+group.items.map(([id,label])=>'<option value="'+esc(id)+'">'+esc(label)+'</option>').join('')+'</optgroup>').join('');
- return '<section class="hotkey-panel"><div class="hd"><b>Горячие клавиши</b><button type="button" class="btn" data-a="hotkey-reset">Сбросить по умолчанию</button></div><p class="mu">Назначайте сочетания для переходов по разделам, поиска, создания записей и быстрых операций. Нажмите «Назначить сочетание», затем одновременно нажмите комбинацию. Поддерживаются сочетания из 2 или 3 клавиш, например Ctrl + Shift + K. Конфликтующие комбинации не сохраняются.</p><div class="hotkey-list">'+rows+'</div><div class="hotkey-add-row"><label>Добавить действие<select id="hotkey-new-action">'+options+'</select></label><button type="button" class="btn p" data-a="hotkey-add">+ Добавить сочетание</button></div></section>';
+ const collapsed=!!S.set.hotkeysCollapsed;
+ return '<section class="hotkey-panel"><div class="hd"><b>Горячие клавиши</b><div class="ac"><button type="button" class="btn" data-a="hotkey-toggle">'+(collapsed?'Развернуть':'Свернуть')+'</button><button type="button" class="btn" data-a="hotkey-reset">Сбросить по умолчанию</button></div></div>'+(collapsed?'':'<p class="mu">Назначайте сочетания для переходов по разделам, поиска, создания записей и быстрых операций. Нажмите «Назначить сочетание», затем одновременно нажмите комбинацию. Поддерживаются сочетания из 2 или 3 клавиш, например Ctrl + Shift + K. Конфликтующие комбинации не сохраняются.</p><div class="hotkey-list">'+rows+'</div><div class="hotkey-add-row"><label>Добавить действие<select id="hotkey-new-action">'+options+'</select></label><button type="button" class="btn p" data-a="hotkey-add">+ Добавить сочетание</button></div>')+'</section>';
 }
 function runHotkeyAction(action){
  const open=tab=>act('nav',tab);
@@ -4707,6 +4708,7 @@ function renameCategory(kind,group,oldName){
 }
 
 function act(a,id){if(a==='tg-sync-tx'){(async()=>{try{if(isLocalHostOrigin()&&!TELEGRAM_UI.connected)await autoConnectLocalHost();if(canonicalRuntime){const changed=await refreshCanonicalProfile({force:true});toast(changed?'Данные из Telegram обновлены.':'Новых данных из Telegram нет.')}else{const count=await refreshExternalTelegramTransactions();toast(count?'Получено операций из Telegram: '+count:'Новых операций в Telegram нет.')}}catch(error){toast(error?.message||'Не удалось получить данные из Telegram.')}})();return}const A={
+'hotkey-toggle':()=>{S.set.hotkeysCollapsed=!S.set.hotkeysCollapsed;save();render()},
 'hotkey-add':()=>{
  const select=$('#hotkey-new-action'),action=select&&select.value;
  if(!HOTKEY_ACTION_LABELS[action]){toast('Выберите действие для горячей клавиши.');return}
