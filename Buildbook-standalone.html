@@ -4011,6 +4011,13 @@ async function autoConnectLocalHost(){
  try{
   await localTelegramRequest('/api/session/bootstrap-local',{method:'POST',body:'{}',timeoutMs:5000});
   await refreshTelegramStatus(true);
+  if(STORAGE_MODE!=='canonical'&&TELEGRAM_UI.status?.enabled){
+   const remote=await localTelegramRequest('/api/profile',{timeoutMs:8000});
+   if(!remote?.profile?.state)throw new Error('Telegram включён, но канонический профиль Buildbook пуст. Сначала импортируйте профиль в локальный хост.');
+   localStorage.setItem(STORAGE_MODE_KEY,'canonical');
+   location.reload();
+   return;
+  }
  }catch(error){
   TELEGRAM_UI.error=error.message||'Не удалось автоматически подключиться к локальному хосту.';
  }finally{
