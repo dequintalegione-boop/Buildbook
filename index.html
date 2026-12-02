@@ -3459,6 +3459,11 @@ function triggerFileDownload(blob,filename){
  }
  setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
+function downloadWindowsInstallerBundle(){
+ const links=[['./scripts/install-buildbook.bat','install-buildbook.bat'],['./scripts/install-buildbook.ps1','install-buildbook.ps1'],['./scripts/BUILDBOOK-WINDOWS-INSTALL.txt','BUILDBOOK-WINDOWS-INSTALL.txt']];
+ links.forEach(([href,name],index=>{const link=document.createElement('a');link.href=href;link.download=name;link.style.display='none';document.body.appendChild(link);setTimeout(()=>{link.click();link.remove()},index*350)}));
+ toast('Установщик и инструкция добавлены в загрузки.');
+}
 function downloadBackup(filename,markDate){
  try{
   const backupAt=markDate?new Date().toLocaleString('ru-RU'):null;
@@ -4794,6 +4799,7 @@ document.addEventListener('click',e=>{
   table.querySelectorAll('th[data-sort-col]').forEach(item=>item.setAttribute('aria-sort','none'));
   th.setAttribute('aria-sort',descending?'descending':'ascending');return;
  }
+ const installer=e.target.closest('a[href*="install-buildbook.ps1"]');if(installer){e.preventDefault();downloadWindowsInstallerBundle();return}
  const a=e.target.closest('[data-a]');if(a){const menu=a.closest('.tx-action-menu');if(menu){V.txMenuOpen=false;menu.hidden=true}act(a.dataset.a,a.dataset.id)}
 });
 document.addEventListener('input',e=>{const k=e.target.dataset.f;if(!k)return;const v=e.target.type=='checkbox'?e.target.checked:e.target.value;if(k=='year'){S.set.year=+v;save.skip=1;save()}else if(k=='theme'){S.set.theme=v;save.skip=1;save();theme()}else if(k=='debtsInvestments'){S.set.debtsInvestments=!!v;save.skip=1;save()}else if(k=='layoutEdit'){S.set.layoutEdit=!!v;save.skip=1;save()}else if(k=='autoBackupEnabled'){S.set.autoBackupEnabled=!!v;save.skip=1;save()}else if(k=='autoBackupInterval'){S.set.autoBackupInterval=['daily','weekly','monthly'].includes(v)?v:'daily';save.skip=1;save()}else if(k=='autoBackupRetention'){S.set.autoBackupRetention=Math.min(20,Math.max(1,Math.floor(+v||5)));trimAutomaticBackups();save.skip=1;save()}else{const[a,b]=k.split('.');V[a][b]=v}render();const n=document.querySelector(`[data-f="${k}"]`);if(n&&n.type!='checkbox'&&n.tagName!='SELECT'){n.focus();try{n.setSelectionRange(999,999)}catch(_){}}});
