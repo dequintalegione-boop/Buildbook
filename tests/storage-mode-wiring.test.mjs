@@ -167,7 +167,7 @@ test('Telegram dashboard loads the persistent action journal with status and saf
   assert.ok(html.includes("localTelegramRequest('/api/activity')"));
   assert.ok(html.includes('const actionEvents=Array.isArray(TELEGRAM_UI.activity)'));
   assert.ok(html.includes('Журнал действий'));
-  assert.ok(html.includes('actionEvents.map'));
+  assert.ok(html.includes('visibleActivity.map'));
 });
 
 
