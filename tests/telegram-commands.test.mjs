@@ -88,7 +88,7 @@ test('Telegram keyboard actions provide help and prompts without writing transac
   });
   const tap = text => apply({ update: { message: { from: { id: 123456 }, text } }, idempotencyKey: '123456:60' });
   const { keyboard } = await tap('/start');
-  assert.deepEqual(keyboard, [['Добавить доход', 'Добавить расход'], ['Статистика', 'Справка']]);
+  assert.deepEqual(keyboard, [['Добавить доход', 'Добавить расход'], ['Статистика', 'Задачи на сегодня'], ['Справка']]);
   assert.deepEqual((await tap('Справка')).keyboard, keyboard);
   assert.match((await tap('Добавить доход')).reply, /Введите сумму/);
   assert.match((await tap('Добавить расход')).reply, /Введите сумму/);
@@ -109,13 +109,17 @@ test('Telegram finance buttons guide amount and category, including inline custo
   assert.match(prompt.reply, /Введите сумму/);
   const categories = await apply(update(71, '1250'));
   assert.deepEqual(categories.keyboard, [['Другое'], ['Другая категория', 'Отмена']]);
-  const saved = await apply(update(72, 'Другое'));
+  const descriptionPrompt = await apply(update(72, 'Другое'));
+  assert.match(descriptionPrompt.reply, /точное описание/);
+  const saved = await apply(update(73, 'Продажа услуги'));
   assert.match(saved.reply, /записан в категорию «Другое»/);
   assert.equal(store.snapshot().profile.state.tx.at(-1).cat, 'Другое');
 
-  const inline = await apply({ update: { update_id: 73, message: { from: { id: 778 }, text: 'Добавить расход' } }, idempotencyKey: '778:73' });
+  const inline = await apply({ update: { update_id: 74, message: { from: { id: 778 }, text: 'Добавить расход' } }, idempotencyKey: '778:74' });
   assert.match(inline.reply, /Введите сумму/);
-  const custom = await apply({ update: { update_id: 74, message: { from: { id: 778 }, text: '450 Новая категория' } }, idempotencyKey: '778:74' });
+  const customPrompt = await apply({ update: { update_id: 75, message: { from: { id: 778 }, text: '450 Новая категория' } }, idempotencyKey: '778:75' });
+  assert.match(customPrompt.reply, /точное описание/);
+  const custom = await apply({ update: { update_id: 76, message: { from: { id: 778 }, text: 'Мышь Logitech' } }, idempotencyKey: '778:76' });
   assert.match(custom.reply, /записан в категорию «Новая категория»/);
   assert.equal(store.snapshot().profile.state.tx.at(-1).cat, 'Новая категория');
 });

@@ -203,6 +203,30 @@ export function createProfileFinanceAdapter({ profileStore, buildTransaction } =
         throw error;
       }
       const committedTransaction = { ...transaction, id: operationId };
+      if (committedTransaction.kind === 'e'
+        && committedTransaction.grp === profile.state.stockGroup
+        && Array.isArray(profile.state.batches)
+        && !committedTransaction.batchId) {
+        const quantity = Number.isInteger(committedTransaction.qty) && committedTransaction.qty > 0 ? committedTransaction.qty : 1;
+        const batchId = randomUUID();
+        committedTransaction.qty = quantity;
+        committedTransaction.batchId = batchId;
+        profile.state.batches.push({
+          id: batchId,
+          type: committedTransaction.cat,
+          date: committedTransaction.date,
+          desc: committedTransaction.desc,
+          price: committedTransaction.amount / quantity,
+          qty: quantity,
+          supplier: '',
+          link: '',
+          note: committedTransaction.note || '',
+          problemQty: 0,
+          problemReason: '',
+          writtenOffQty: 0,
+          txId: operationId,
+        });
+      }
       profile.state.tx.push(committedTransaction);
 
       // Advance the replay boundary in the same profile revision as the

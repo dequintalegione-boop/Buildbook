@@ -11,8 +11,9 @@ import { formatTelegramMoney, formatTelegramMonthSummary, telegramMonthKey } fro
 const INCOME_BUTTON = 'Добавить доход';
 const EXPENSE_BUTTON = 'Добавить расход';
 const STATS_BUTTON = 'Статистика';
+const TASKS_BUTTON = 'Задачи на сегодня';
 const HELP_BUTTON = 'Справка';
-const keyboard = [[INCOME_BUTTON, EXPENSE_BUTTON], [STATS_BUTTON, HELP_BUTTON]];
+const keyboard = [[INCOME_BUTTON, EXPENSE_BUTTON], [STATS_BUTTON, TASKS_BUTTON], [HELP_BUTTON]];
 const CANCEL_BUTTON = 'Отмена';
 const OTHER_CATEGORY_BUTTON = 'Другая категория';
 
@@ -69,6 +70,17 @@ export function createTelegramCommandAdapter({
       flows.set(userId, { kind: income ? 'i' : 'e', step: 'amount' });
       return { operationId: 'help:' + idempotencyKey, reply: 'Введите сумму одним числом, например 1250.', keyboard: [[CANCEL_BUTTON]] };
     }
+    if (text === TASKS_BUTTON || text === '/задачи' || text === '/tasks') {
+      const current = await profileStore.read();
+      const tasks = Array.isArray(current?.profile?.state?.tasks) ? current.profile.state.tasks : [];
+      const date = now();
+      const today = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+      const due = tasks.filter(task => task && !task.done && !task.archivedAt && task.due === today);
+      const reply = due.length
+        ? 'Задачи на сегодня:\n' + due.map((task, index) => (index + 1) + '. ' + String(task.text || 'Без названия') + (task.who ? ' — ' + task.who : '')).join('\n')
+        : 'На сегодня открытых задач нет.';
+      return { operationId: 'tasks:' + idempotencyKey, reply, keyboard };
+    }
     if (flow?.step === 'amount') {
       const input = String(text || '').trim();
       const match = input.match(/^((?:0|[1-9]\d{0,9})(?:[,.]\d{1,2})?)(?:\s+([\s\S]{1,200}))?$/);
@@ -78,11 +90,8 @@ export function createTelegramCommandAdapter({
         return { operationId: 'help:' + idempotencyKey, reply: 'Нужна положительная сумма, например 1250 или 1250,50.', keyboard: [[CANCEL_BUTTON]] };
       }
       if (inlineCategory) {
-        const command = (flow.kind === 'i' ? '/доход ' : '/расход ') + amount + ' ' + inlineCategory;
-        const result = await applyFinance({ update: { ...update, message: { ...update.message, text: command }, telegramCategory: inlineCategory }, idempotencyKey });
-        flows.delete(userId);
-        const label = flow.kind === 'i' ? 'Доход' : 'Расход';
-        return { ...result, reply: result?.duplicate ? 'Эта операция уже записана в Buildbook.' : label + ' ' + formatTelegramMoney(Number(amount)) + ' записан в категорию «' + inlineCategory + '».', keyboard };
+        flows.set(userId, { ...flow, step: 'description', amount, selectedCategory: inlineCategory });
+        return { operationId: 'help:' + idempotencyKey, reply: 'Теперь напишите точное описание: что именно купили или за что получен доход.', keyboard: [[CANCEL_BUTTON]] };
       }
       const current = await profileStore.read();
       const groups = current?.profile?.state?.categories?.[flow.kind] || {};
@@ -91,18 +100,26 @@ export function createTelegramCommandAdapter({
       return { operationId: 'help:' + idempotencyKey, reply: 'Выберите категорию или нажмите «Другая категория».', keyboard: categoryKeyboard(categories) };
     }
     if (flow?.step === 'category' || flow?.step === 'custom-category') {
-      if (text === OTHER_CATEGORY_BUTTON) {
+      if (flow.step === 'category' && text === OTHER_CATEGORY_BUTTON) {
         flows.set(userId, { ...flow, step: 'custom-category' });
         return { operationId: 'help:' + idempotencyKey, reply: 'Введите название категории одним сообщением.', keyboard: [[CANCEL_BUTTON]] };
       }
       if (typeof text !== 'string' || !text.trim() || text.length > 200) {
         return { operationId: 'help:' + idempotencyKey, reply: 'Введите название категории от 1 до 200 символов.', keyboard: [[CANCEL_BUTTON]] };
       }
-      const command = (flow.kind === 'i' ? '/доход ' : '/расход ') + flow.amount + ' ' + text.trim();
-      const result = await applyFinance({ update: { ...update, message: { ...update.message, text: command }, telegramCategory: text.trim() }, idempotencyKey });
+      flows.set(userId, { ...flow, step: 'description', selectedCategory: text.trim() });
+      return { operationId: 'help:' + idempotencyKey, reply: 'Теперь напишите точное описание: что именно купили или за что получен доход.', keyboard: [[CANCEL_BUTTON]] };
+    }
+    if (flow?.step === 'description') {
+      if (typeof text !== 'string' || !text.trim() || text.length > 300 || /[\u0000-\u001f\u007f]/.test(text)) {
+        return { operationId: 'help:' + idempotencyKey, reply: 'Введите описание от 1 до 300 символов.', keyboard: [[CANCEL_BUTTON]] };
+      }
+      const description = text.trim();
+      const command = (flow.kind === 'i' ? '/доход ' : '/расход ') + flow.amount + ' ' + description;
+      const result = await applyFinance({ update: { ...update, message: { ...update.message, text: command }, telegramCategory: flow.selectedCategory }, idempotencyKey });
       flows.delete(userId);
       const label = flow.kind === 'i' ? 'Доход' : 'Расход';
-      return { ...result, reply: result?.duplicate ? 'Эта операция уже записана в Buildbook.' : label + ' ' + formatTelegramMoney(Number(flow.amount)) + ' записан в категорию «' + text.trim() + '».', keyboard };
+      return { ...result, reply: result?.duplicate ? 'Эта операция уже записана в Buildbook.' : label + ' ' + formatTelegramMoney(Number(flow.amount)) + ' записан в категорию «' + flow.selectedCategory + '»: ' + description, keyboard };
     }
     let command;
     try {

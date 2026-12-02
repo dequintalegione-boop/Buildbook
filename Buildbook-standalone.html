@@ -4556,6 +4556,10 @@ function render(){
  archiveOldCompletedTasks();
  if(V.tab==='assets'&&!S.set.debtsInvestments)V.tab='set';
  $('#m').innerHTML=conflictBanner+{home,dash,planning,calendar,stock,builds,tx:money,assets,reports:reports,tasks,trash,log:logv,telegram,set:sets}[V.tab]();
+ if(V.tab==='tx'&&!document.querySelector('[data-a="tg-sync-tx"]')){
+  const heading=$('#m .transaction-page .hd');
+  if(heading){const button=document.createElement('button');button.className='btn';button.dataset.a='tg-sync-tx';button.textContent='Получить данные из Telegram';heading.append(button)}
+ }
  document.body.classList.toggle('transaction-screen',V.tab==='tx');
  document.documentElement.classList.toggle('transaction-screen',V.tab==='tx');
  syncTransactionOverflow();
@@ -4690,7 +4694,7 @@ function renameCategory(kind,group,oldName){
  return true;
 }
 
-function act(a,id){const A={
+function act(a,id){if(a==='tg-sync-tx'){(async()=>{if(isLocalHostOrigin()&&!TELEGRAM_UI.connected)await autoConnectLocalHost();if(canonicalRuntime)await refreshCanonicalProfile();else{const count=await refreshExternalTelegramTransactions();toast(count?'Получено операций из Telegram: '+count:'Новых операций в Telegram нет.')}})();return}const A={
 'hotkey-add':()=>{
  const select=$('#hotkey-new-action'),action=select&&select.value;
  if(!HOTKEY_ACTION_LABELS[action]){toast('Выберите действие для горячей клавиши.');return}
@@ -5018,12 +5022,13 @@ async function refreshExternalTelegramTransactions(){
   const remoteTx=Array.isArray(remote?.profile?.state?.tx)?remote.profile.state.tx:[];
   const localIds=new Set(Array.isArray(S.tx)?S.tx.map(item=>item&&item.id).filter(Boolean):[]);
   const additions=remoteTx.filter(item=>item&&item.id&&!localIds.has(item.id));
-  if(!additions.length)return;
+  if(!additions.length)return 0;
   S.tx.push(...JSON.parse(JSON.stringify(additions)));
   storageDirty=true;
   save.skip=1;
   await save();
   render();
+  return additions.length;
  }catch{
   // The next polling cycle retries without interrupting the interface.
  }finally{externalTelegramSyncRunning=false}
