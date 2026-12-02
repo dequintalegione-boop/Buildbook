@@ -150,7 +150,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
 [data-t=legion] nav button{border:1px solid transparent;transition:background .2s,border-color .2s,transform .2s}
 [data-t=legion] nav button:hover{border-color:color-mix(in srgb,var(--a) 35%,transparent);transform:translateX(2px)}
 [data-t=legion] nav button.on{box-shadow:0 0 22px color-mix(in srgb,var(--a) 22%,transparent)}
-[data-t=legion] .tw,[data-t=legion] .qd,[data-t=legion] .kp,[data-t=legion] .rpt-chart{background:linear-gradient(145deg,color-mix(in srgb,var(--s) 94%,transparent),color-mix(in srgb,var(--s2) 76%,transparent));border-color:color-mix(in srgb,var(--a) 18%,var(--b));box-shadow:0 12px 34px #0004,0 0 26px color-mix(in srgb,var(--a) 5%,transparent)}
+[data-t=legion] .tw,[data-t=legion] .qd,[data-t=legion] .kp,[data-t=legion] .rpt-chart{background:linear-gradient(145deg,color-mix(in srgb,var(--s) 94%,transparent),color-mix(in srgb,var(--s2) 76%,transparent));border-color:color-mix(in srgb,var(--a) 18%,var(--b));border-radius:var(--radius,14px);box-shadow:0 12px 34px #0004,0 0 26px color-mix(in srgb,var(--a) 5%,transparent)}
 [data-t=legion] .btn.p{box-shadow:0 0 20px color-mix(in srgb,var(--a) 22%,transparent)}
 [data-t=legion] .chart-grid{stroke:color-mix(in srgb,var(--a) 35%,var(--b));opacity:.75}
 [data-t=legion] .pw>svg{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--a) 35%,transparent))}
@@ -4887,6 +4887,8 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('[data-a]');if(a){const menu=a.closest('.tx-action-menu');if(menu){V.txMenuOpen=false;menu.hidden=true}act(a.dataset.a,a.dataset.id)}
 });
 document.addEventListener('input',e=>{const k=e.target.dataset.f;if(!k)return;const v=e.target.type=='checkbox'?e.target.checked:e.target.value;if(k=='year'){S.set.year=+v;save.skip=1;save()}else if(k=='theme'){S.set.theme=v;save.skip=1;save();theme()}else if(k.startsWith('legion.')){const key=k.slice(7);S.set.legionTheme=S.set.legionTheme||{};S.set.legionTheme[key]=key==='radius'?Math.max(8,Math.min(24,+v||14)):v;save.skip=1;save();theme()}else if(k=='debtsInvestments'){S.set.debtsInvestments=!!v;save.skip=1;save()}else if(k=='layoutEdit'){S.set.layoutEdit=!!v;save.skip=1;save()}else if(k=='autoBackupEnabled'){S.set.autoBackupEnabled=!!v;save.skip=1;save()}else if(k=='autoBackupInterval'){S.set.autoBackupInterval=['daily','weekly','monthly'].includes(v)?v:'daily';save.skip=1;save()}else if(k=='autoBackupRetention'){S.set.autoBackupRetention=Math.min(20,Math.max(1,Math.floor(+v||5)));trimAutomaticBackups();save.skip=1;save()}else{const[a,b]=k.split('.');V[a][b]=v}render();const n=document.querySelector(`[data-f="${k}"]`);if(n&&n.type!='checkbox'&&n.tagName!='SELECT'){n.focus();try{n.setSelectionRange(999,999)}catch(_){}}});
+/* Theme editor inputs must stay live while a native picker/slider is open. */
+document.addEventListener('input',e=>{const k=e.target.dataset.f;if(!k||!k.startsWith('legion.'))return;e.stopPropagation();const key=k.slice(7),value=e.target.value;S.set.legionTheme=S.set.legionTheme||{};S.set.legionTheme[key]=key==='radius'?Math.max(8,Math.min(24,+value||14)):value;save.skip=1;save();theme()},{capture:true});
 document.addEventListener('change',e=>{
  if(e.target.matches('[data-hostimport]')){
   const file=e.target.files[0];e.target.value='';
