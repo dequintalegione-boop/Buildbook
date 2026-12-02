@@ -5021,7 +5021,16 @@ async function refreshExternalTelegramTransactions(){
   const remote=await localTelegramRequest('/api/profile',{timeoutMs:5000});
   const remoteTx=Array.isArray(remote?.profile?.state?.tx)?remote.profile.state.tx:[];
   const localIds=new Set(Array.isArray(S.tx)?S.tx.map(item=>item&&item.id).filter(Boolean):[]);
-  const additions=remoteTx.filter(item=>item&&item.id&&!localIds.has(item.id));
+  const localFingerprints=new Set(Array.isArray(S.tx)?S.tx.map(item=>[item?.kind,item?.date,item?.amount,item?.desc,item?.cat].join('|')):[]);
+  const localNonTelegramFingerprints=new Set(Array.isArray(S.tx)?S.tx.filter(item=>item?.note!=='Добавлено через Telegram').map(item=>[item?.kind,item?.date,item?.amount,item?.desc,item?.cat].join('|')):[]);
+  const duplicateTelegramIds=new Set(remoteTx.filter(item=>item?.note==='Добавлено через Telegram'&&localNonTelegramFingerprints.has([item.kind,item.date,item.amount,item.desc,item.cat].join('|'))).map(item=>item.id));
+  if(duplicateTelegramIds.size){
+   const before=S.tx.length;
+   S.tx=S.tx.filter(item=>!duplicateTelegramIds.has(item?.id));
+   if(S.tx.length!==before){save.skip=1;save();render()}
+  }
+  const additions=remoteTx.filter(item=>item&&item.id&&item.note==='Добавлено через Telegram'&&!localIds.has(item.id)
+   &&!localFingerprints.has([item.kind,item.date,item.amount,item.desc,item.cat].join('|')));
   if(!additions.length)return 0;
   S.tx.push(...JSON.parse(JSON.stringify(additions)));
   storageDirty=true;
