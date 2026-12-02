@@ -4095,6 +4095,31 @@ async function telegramCommandsEditor(){
   if(event.target.closest('[data-tg-remove]')){event.target.closest('.tg-command-editor-row').remove()}
  });
 }
+async function telegramAllowlistEditor(){
+ if(!TELEGRAM_UI.connected){toast('Сначала подключите локальный хост Buildbook.');return}
+ let result;
+ try{result=await localTelegramRequest('/api/telegram/allowlist')}catch(error){toast(error.message||'Не удалось загрузить белый список.');return}
+ let entries=Array.isArray(result?.users)?result.users.map(item=>({id:String(item.id||''),comment:String(item.comment||'')})).filter(item=>/^[1-9]\d{0,15}$/.test(item.id)):[];
+ const row=item=>'<div class="cat-item tg-allow-row"><span><b>'+esc(item.id)+'</b>'+(item.comment?' · '+esc(item.comment):'')+'</span><button type="button" class="btn ic" data-tg-allow-remove="'+esc(item.id)+'">Удалить</button></div>';
+ const body=()=>'<p class="mu">Разрешены только личные сообщения от пользователей из этого списка. Указывайте числовой Telegram ID, не username.</p><div data-tg-allow-list>'+entries.map(row).join('')+'</div><div class="g2" style="margin-top:10px"><label>Telegram user ID<input name="allowId" inputmode="numeric" pattern="[1-9][0-9]{0,15}" placeholder="Например, 123456789"></label><label>Комментарий<input name="allowComment" maxlength="120" placeholder="Например, Роман"></label></div><button type="button" class="btn" data-tg-allow-add>Добавить ID</button><p class="mu">После сохранения список применяется к новым сообщениям Telegram. Бот перезапускать не требуется.</p>';
+ const form=modal('Белый список пользователей',body(),f=>{
+  const submit=f.querySelector('button[type="submit"]');
+  if(!entries.length)return showModalError(f,'Добавьте хотя бы одного пользователя.');
+  if(submit){submit.disabled=true;submit.textContent='Сохраняем…'}
+  localTelegramRequest('/api/telegram/allowlist',{method:'POST',body:JSON.stringify({users:entries}),timeoutMs:20000}).then(async saved=>{
+   entries=(Array.isArray(saved?.users)?saved.users:entries).map(item=>({id:String(item.id||''),comment:String(item.comment||'')}));
+   const list=f.querySelector('[data-tg-allow-list]');if(list)list.innerHTML=entries.map(row).join('');
+   await refreshTelegramStatus(true);toast('Белый список сохранён.');
+  }).catch(error=>showModalError(f,error.message||'Не удалось сохранить белый список.')).finally(()=>{if(submit){submit.disabled=false;submit.textContent='Сохранить'}});
+  return false;
+ },true,'Сохранить');
+ form.addEventListener('click',event=>{
+  const add=event.target.closest('[data-tg-allow-add]');
+  if(add){const id=String(form.elements.allowId.value||'').trim(),comment=String(form.elements.allowComment.value||'').trim();if(!/^[1-9]\d{0,15}$/.test(id)){showModalError(form,'Введите положительный числовой Telegram ID.');return}if(entries.some(item=>item.id===id)){showModalError(form,'Этот пользователь уже добавлен.');return}entries.push({id,comment});form.querySelector('[data-tg-allow-list]').insertAdjacentHTML('beforeend',row({id,comment}));form.elements.allowId.value='';form.elements.allowComment.value='';return}
+  const remove=event.target.closest('[data-tg-allow-remove]');
+  if(remove){entries=entries.filter(item=>item.id!==remove.dataset.tgAllowRemove);remove.closest('.tg-allow-row')?.remove();}
+ });
+}
 async function telegramSetupWizard(){
  if(!TELEGRAM_UI.connected){toast('Сначала подключите локальный хост Buildbook.');return}
  const draftKey='buildbook.telegram.setup-progress.v1';
@@ -4772,6 +4797,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();runHotkeyAction(binding.action);
 });
 
+document.addEventListener('click',e=>{const allowButton=e.target.closest('[data-a="tgallowlist"]');if(allowButton){e.preventDefault();e.stopImmediatePropagation();void telegramAllowlistEditor()}});
 document.addEventListener('click',e=>{
  const collapse=e.target.closest('[data-tg-collapse]');
  if(collapse){
