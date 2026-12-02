@@ -3460,9 +3460,8 @@ function triggerFileDownload(blob,filename){
  setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 function downloadWindowsInstallerBundle(){
- const links=[['./scripts/install-buildbook.bat','install-buildbook.bat'],['./scripts/install-buildbook.ps1','install-buildbook.ps1'],['./scripts/BUILDBOOK-WINDOWS-INSTALL.txt','BUILDBOOK-WINDOWS-INSTALL.txt']];
- links.forEach(([href,name],index=>{const link=document.createElement('a');link.href=href;link.download=name;link.style.display='none';document.body.appendChild(link);setTimeout(()=>{link.click();link.remove()},index*350)}));
- toast('Установщик и инструкция добавлены в загрузки.');
+ const link=document.createElement('a');link.href='./scripts/install-buildbook.bat';link.download='install-buildbook.bat';link.style.display='none';document.body.appendChild(link);link.click();link.remove();
+ toast('BAT-установщик добавлен в загрузки. Запустите install-buildbook.bat двойным щелчком.');
 }
 function downloadBackup(filename,markDate){
  try{
