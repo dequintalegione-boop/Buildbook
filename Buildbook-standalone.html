@@ -492,7 +492,7 @@ const defaultState=()=>({
  set:{theme:'auto',year:new Date().getFullYear(),backup:'',debtsInvestments:true,hideTaskNotes:false,otherTabs:[],autoBackupEnabled:false,autoBackupInterval:'daily',autoBackupRetention:5,autoBackupLastAt:'',hotkeys:DEFAULT_HOTKEYS.map(item=>({...item}))}
 });
 let S=defaultState(),V={tab:'home',assetsTab:'debts',showArchivedAssets:false,txMenuOpen:false,hotkeyCaptureId:'',calendar:{year:new Date().getFullYear(),month:new Date().getMonth()},s:{type:'',q:'',av:false,problemOnly:false,showZero:false,from:'',to:''},b:{st:'',q:'',from:'',to:''},t:{k:'',q:'',m:'',cat:'',grp:'',acc:''},report:'expenses'},dip;
-let TELEGRAM_UI={baseUrl:normalizeLocalTelegramBase(location.origin)||'http://127.0.0.1:43127',checked:false,checkedAt:0,checking:false,busy:false,connected:false,status:null,diagnostics:null,messages:[],activity:[],activityOffset:0,activityHasMore:false,activityLoading:false,activityFilters:{search:'',status:'all',action:'all'},latency:null,botProfile:null,botProfileError:'',recovery:null,error:'',messagesExpanded:false,activityExpanded:false};
+let TELEGRAM_UI={baseUrl:normalizeLocalTelegramBase(location.origin)||'http://127.0.0.1:43127',checked:false,checkedAt:0,checking:false,busy:false,connected:false,status:null,diagnostics:null,messages:[],activity:[],activityOffset:0,activityHasMore:false,activityLoading:false,activityFilters:{search:'',status:'all',action:'all'},latency:null,botProfile:null,botProfileError:'',recovery:null,allowlist:[],allowlistLoading:false,allowlistDirty:false,error:'',messagesExpanded:false,activityExpanded:false};
 try{TELEGRAM_UI.messagesExpanded=localStorage.getItem('buildbook.telegram.messages-expanded')!=='false';TELEGRAM_UI.activityExpanded=localStorage.getItem('buildbook.telegram.activity-expanded')!=='false'}catch(_){}
 let LAST_BUILD_UPDATE_STATUS=null;
 let canonicalReconnectReady=false;
@@ -4143,6 +4143,10 @@ async function telegramCommandsEditor(){
   if(event.target.closest('[data-tg-remove]')){event.target.closest('.tg-command-editor-row').remove()}
  });
 }
+function telegramAllowlistPanelHtml(){
+ const rows=TELEGRAM_UI.allowlist.map(item=>'<div class="cat-item tg-allow-panel-row"><span><b>'+esc(item.id)+'</b>'+(item.comment?' · '+esc(item.comment):'')+'</span><button type="button" class="btn ic" data-tg-panel-remove="'+esc(item.id)+'">Удалить</button></div>').join('');
+ return '<section data-tg-allow-panel><div class="hd"><b>Белый список пользователей</b><span class="mu">Показывается постоянно</span></div><p class="mu">Только эти числовые Telegram ID могут отправлять сообщения боту.</p><div data-tg-panel-list>'+(rows||'<p class="mu">Список пока пуст.</p>')+'</div><div class="g2"><label>Telegram user ID<input data-tg-panel-id inputmode="numeric" placeholder="Например, 123456789"></label><label>Комментарий<input data-tg-panel-comment maxlength="120" placeholder="Например, Роман"></label></div><div class="ac"><button type="button" class="btn" data-tg-panel-add>Добавить ID</button><button type="button" class="btn p" data-tg-panel-save>Сохранить список</button></div></section>';
+}
 async function telegramAllowlistEditor(){
  if(!TELEGRAM_UI.connected){toast('Сначала подключите локальный хост Buildbook.');return}
  let result;
@@ -4246,6 +4250,11 @@ async function closeTelegramSession(){
  }
  try{await localTelegramRequest('/api/session/close',{method:'POST'})}catch{}
  TELEGRAM_UI.connected=false;TELEGRAM_UI.status=null;TELEGRAM_UI.checked=true;TELEGRAM_UI.error='Сессия закрыта.';render();
+}
+async function refreshTelegramAllowlist(){
+ if(!TELEGRAM_UI.connected||TELEGRAM_UI.allowlistLoading||TELEGRAM_UI.allowlistDirty)return;
+ TELEGRAM_UI.allowlistLoading=true;
+ try{const result=await localTelegramRequest('/api/telegram/allowlist');if(Array.isArray(result?.users))TELEGRAM_UI.allowlist=result.users.map(item=>({id:String(item.id||''),comment:String(item.comment||''),active:item.active!==false})).filter(item=>/^[1-9]\d{0,15}$/.test(item.id));if(V.tab==='telegram')render()}catch(error){if(!TELEGRAM_UI.allowlist.length)TELEGRAM_UI.error=error.message||'Не удалось загрузить белый список.'}finally{TELEGRAM_UI.allowlistLoading=false}
 }
 function telegram(){
  if(STORAGE_MODE==='canonical'||normalizeLocalTelegramBase(location.origin))TELEGRAM_UI.baseUrl=location.origin;
@@ -4640,6 +4649,8 @@ function render(){
  archiveOldCompletedTasks();
  if(V.tab==='assets'&&!S.set.debtsInvestments)V.tab='set';
  $('#m').innerHTML=conflictBanner+{home,dash,planning,calendar,stock,builds,tx:money,assets,reports:reports,tasks,trash,log:logv,telegram,set:sets}[V.tab]();
+ if(V.tab==='telegram'&&TELEGRAM_UI.connected)void refreshTelegramAllowlist();
+ if(V.tab==='telegram'&&TELEGRAM_UI.connected){const dashboard=$('#m .tg-dashboard');if(dashboard&&!dashboard.querySelector('[data-tg-allow-panel]'))dashboard.insertAdjacentHTML('beforeend',telegramAllowlistPanelHtml())}
  if(V.tab==='set'){const host=$('#m .settings-page');if(host&&!host.querySelector('[data-auto-backup-settings]'))host.insertAdjacentHTML('afterbegin','<section data-auto-backup-settings><div class="hd"><b>Автоматическое резервное копирование</b><span class="mu">Проверяется при запуске Buildbook</span></div><label class="setting-toggle"><span>Включить автокопирование</span><span class="toggle-switch"><input type="checkbox" role="switch" data-f="autoBackupEnabled" '+(S.set.autoBackupEnabled?'checked':'')+'><i aria-hidden="true"></i></span></label><div class="g2"><label>Период<select data-f="autoBackupInterval">'+opt([['daily','Каждый день'],['weekly','Раз в неделю'],['monthly','Раз в месяц']],S.set.autoBackupInterval)+'</select></label><label>Хранить последних копий<input type="number" min="1" max="20" step="1" data-f="autoBackupRetention" value="'+esc(S.set.autoBackupRetention)+'"></label></div><p class="mu">При запуске в выбранный период создаётся копия. Старые копии удаляются автоматически. Сейчас сохранено: '+readAutomaticBackups().length+'.</p><button class="btn p" data-a="auto-backup-now">Создать копию сейчас</button></section>')}
  if(V.tab==='tx'&&!document.querySelector('[data-a="tg-sync-tx"]')){
   const heading=$('#m .transaction-page .hd');
@@ -4845,6 +4856,19 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();runHotkeyAction(binding.action);
 });
 
+async function saveTelegramPanelAllowlist(panel){
+ const button=panel.querySelector('[data-tg-panel-save]');
+ if(!TELEGRAM_UI.allowlist.length){toast('Добавьте хотя бы одного пользователя.');return}
+ if(button){button.disabled=true;button.textContent='Сохраняем…'}
+ try{const saved=await localTelegramRequest('/api/telegram/allowlist',{method:'POST',body:JSON.stringify({users:TELEGRAM_UI.allowlist}),timeoutMs:20000});if(Array.isArray(saved?.users))TELEGRAM_UI.allowlist=saved.users.map(item=>({id:String(item.id||''),comment:String(item.comment||''),active:item.active!==false}));TELEGRAM_UI.allowlistDirty=false;toast('Белый список сохранён.');render()}catch(error){toast(error.message||'Не удалось сохранить белый список.')}finally{if(button){button.disabled=false;button.textContent='Сохранить список'}}
+}
+document.addEventListener('click',e=>{
+ const panel=e.target.closest('[data-tg-allow-panel]');if(!panel)return;
+ const add=e.target.closest('[data-tg-panel-add]');
+ if(add){const id=String(panel.querySelector('[data-tg-panel-id]')?.value||'').trim(),comment=String(panel.querySelector('[data-tg-panel-comment]')?.value||'').trim();if(!/^[1-9]\d{0,15}$/.test(id)){toast('Введите положительный числовой Telegram ID.');return}if(TELEGRAM_UI.allowlist.some(item=>item.id===id)){toast('Этот пользователь уже добавлен.');return}TELEGRAM_UI.allowlist.push({id,comment,active:true});TELEGRAM_UI.allowlistDirty=true;render();return}
+ const remove=e.target.closest('[data-tg-panel-remove]');if(remove){if(TELEGRAM_UI.allowlist.length<=1){toast('Нельзя удалить последнего пользователя.');return}TELEGRAM_UI.allowlist=TELEGRAM_UI.allowlist.filter(item=>item.id!==remove.dataset.tgPanelRemove);TELEGRAM_UI.allowlistDirty=true;render();return}
+ const save=e.target.closest('[data-tg-panel-save]');if(save){void saveTelegramPanelAllowlist(panel);return}
+});
 document.addEventListener('click',e=>{const allowButton=e.target.closest('[data-a="tgallowlist"]');if(allowButton){e.preventDefault();e.stopImmediatePropagation();void telegramAllowlistEditor()}});
 document.addEventListener('click',e=>{
  const collapse=e.target.closest('[data-tg-collapse]');
