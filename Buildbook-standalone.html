@@ -1883,7 +1883,12 @@ function calendar(){
 }
 function money(){
  const f=V.t,q=f.q.toLowerCase(),matchesKind=t=>!f.k||(f.k==='loans'?String(t.kind).startsWith('loan_'):f.k==='investments'?String(t.kind).startsWith('investment_'):t.kind===f.k);
- const rows=S.tx.filter(t=>matchesKind(t)&&(!f.m||t.date.startsWith(f.m))&&(!f.cat||t.cat==f.cat)&&(!f.grp||(t.grp||categoryGroup(t.kind,t.cat)||'Без группы')===f.grp)&&(!f.acc||t.acc==f.acc||t.fromAcc==f.acc||t.toAcc==f.acc)&&(!q||(t.desc+' '+t.cat+' '+t.note).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date));
+ const rows=S.tx.filter(t=>matchesKind(t)&&(!f.m||t.date.startsWith(f.m))&&(!f.cat||t.cat==f.cat)&&(!f.grp||(t.grp||categoryGroup(t.kind,t.cat)||'Без группы')===f.grp)&&(!f.acc||t.acc==f.acc||t.fromAcc==f.acc||t.toAcc==f.acc)&&(!q||(t.desc+' '+t.cat+' '+t.note).toLowerCase().includes(q))).sort((a,b)=>{
+  const byDate=String(b.date||'').localeCompare(String(a.date||''));
+  if(byDate)return byDate;
+  const byCreated=(Date.parse(b.createdAt||b.updatedAt||'')||0)-(Date.parse(a.createdAt||a.updatedAt||'')||0);
+  return byCreated||String(b.id||'').localeCompare(String(a.id||''));
+ });
  const sm=k=>rows.filter(t=>t.kind==k).reduce((n,t)=>n+t.amount,0),an=id=>(S.accounts.find(a=>a.id==id)||{name:'—'}).name,ps=S.tx.filter(t=>t.partSale&&(!f.m||t.date.startsWith(f.m))),psProfit=ps.reduce((n,t)=>n+(t.grossProfit||0),0);
  const history=table(['Дата','Категория','Описание','Касса / перевод','Сумма',''],rows.map(t=>'<tr><td>'+D(t.date)+'</td><td>'+esc(t.cat)+'</td><td>'+esc(t.desc)+(t.partSale?'<br><small>Количество: '+t.qty+' шт. · Цена за шт.: '+R(t.unitPrice)+' · Себестоимость: '+R(t.costAmount)+' · Сумма наценки: <b class="'+((t.grossProfit||0)>=0?'ok':'bad')+'">'+R(t.grossProfit)+'</b></small>':'')+(t.note?' <small>'+esc(t.note)+'</small>':'')+ '</td><td>'+(t.kind=='transfer'?esc(an(t.fromAcc))+' → '+esc(an(t.toAcc)):esc(an(t.acc)))+'</td><td class="r '+(t.kind=='transfer'?'':(['i','loan_in','loan_repayment_in','investment_in'].includes(t.kind)?'ok':'bad'))+'">'+(t.kind=='transfer'?'↔':(['i','loan_in','loan_repayment_in','investment_in'].includes(t.kind)?'+':'−'))+R(t.amount)+'</td>'+btns('t',t.id)+'</tr>'),'Операций нет. Закупки и продажи попадают сюда автоматически, остальное добавьте кнопками выше.');
  return '<div class="transaction-page">'+
