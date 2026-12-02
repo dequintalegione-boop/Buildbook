@@ -28,9 +28,9 @@ test('canonical startup verifies the session and refuses an empty profile withou
   assert.match(html.slice(end, end + 700), /await initializeCanonicalStorage\(\);\s*await load\(\)/);
 });
 
-test('canonical mode is selected only after verified import and explicit user confirmation', () => {
+test('switching directly after manual import requires readback verification and confirmation', () => {
   const importAt = html.indexOf('const actual=await window.BuildbookProfileExport.createEnvelope');
-  const switchAt = html.indexOf("localStorage.setItem(STORAGE_MODE_KEY,'canonical')");
+  const switchAt = html.indexOf("localStorage.setItem(STORAGE_MODE_KEY,'canonical')", importAt);
   assert.ok(importAt >= 0 && switchAt > importAt);
   const beforeSwitch = html.slice(importAt, switchAt);
   assert.match(beforeSwitch, /readback\.revision/);
@@ -57,7 +57,7 @@ test('service worker precaches the canonical runtime dependency chain and rotate
   assert.match(serviceWorker, /const C = 'buildbook-\d+'/);
   assert.match(serviceWorker, /\.\/client\/canonical-profile-runtime\.mjs/);
   assert.match(serviceWorker, /\.\/host\/profile-repository-adapter\.mjs/);
-  assert.match(serviceWorker, /keys\.filter\(\(?\w+\)?\s*=>\s*\w+\s*!==\s*C\)/);
+  assert.match(serviceWorker, /keys\.filter\(\(key\) => \/\^buildbook-\\d\+\$\/\.test\(key\) && key !== C\)/);
 });
 
 test('canonical revision conflicts lock the UI and preserve a backup path', () => {
@@ -214,7 +214,7 @@ test('update controls renew an expired local-host session and install updates wi
   assert.ok(updater.includes('sawHostStop'));
   assert.ok(updater.includes('/api/health?update_probe='));
   assert.ok(updater.includes('caches.keys'));
-  assert.ok(serviceWorker.includes("const C = 'buildbook-77'"));
+  assert.match(serviceWorker, /const C = 'buildbook-\d+'/);
   const apiBypass = serviceWorker.indexOf("if (url.pathname.startsWith('/api/'))");
   const fetchHandler = serviceWorker.indexOf("self.addEventListener('fetch'");
   const cacheHandler = serviceWorker.indexOf('caches.open(C).then((cache)', fetchHandler);

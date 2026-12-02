@@ -1,14 +1,16 @@
-/* Buildbook service worker — buildbook-77
+/* Buildbook service worker — buildbook-78
  * Network-first shell. Injects telegram-overrides.js only at the REAL document
  * end (never into the first </body> that appears inside JS print templates).
  */
-const C = 'buildbook-77';
+const C = 'buildbook-78';
 const PRECACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg',
   './repository.js',
+  './client/profile-export.js',
+  './client/profile-import.js',
   './vendor/xlsx.full.min.js',
   './client/canonical-profile-runtime.mjs',
   './host/profile-repository-adapter.mjs',
@@ -26,7 +28,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== C).map((key) => caches.delete(key)))
+      Promise.all(keys.filter((key) => /^buildbook-\d+$/.test(key) && key !== C).map((key) => caches.delete(key)))
     ).then(() => self.clients.claim())
   );
 });
@@ -61,7 +63,7 @@ async function withOverrides(response) {
   try {
     const ctype = response.headers.get('content-type') || '';
     if (!ctype.includes('text/html')) return response;
-    const html = injectOverridesHtml(await response.text());
+    const html = injectOverridesHtml(await response.clone().text());
     const headers = new Headers(response.headers);
     // Body length changed — drop stale length so the browser does not truncate.
     headers.delete('content-length');
@@ -101,7 +103,13 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches.open(C).then((cache) =>
             cache.match(event.request).then(async (cached) => {
-              if (!cached) return caches.match('./index.html');
+              if (!cached) {
+                if (isHtmlShell(event.request, url)) {
+                  const shell = await caches.match('./index.html');
+                  if (shell) return withOverrides(shell);
+                }
+                return Response.error();
+              }
               if (isHtmlShell(event.request, url)) return withOverrides(cached);
               return cached;
             })

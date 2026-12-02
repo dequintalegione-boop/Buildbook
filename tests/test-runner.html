@@ -1804,15 +1804,26 @@ await test('Настройки стали компактнее, а галочк�
 api.setState(fixture());api.action('nav','set');
 const page=w.document.querySelector('#m .settings-page');
 assert(page,'Не найден компактный контейнер настроек');
-const switches=[...page.querySelectorAll('input[type="checkbox"][role="switch"][data-f]')];
-assert(switches.length===2,'Не все настройки-переключатели заменены');
+for(const [field,panel] of [['debtsInvestments','general'],['layoutEdit','appearance'],['autoBackupEnabled','data']]){
+ const toggle=page.querySelector('[data-settings-panel="'+panel+'"] input[role="switch"][data-f="'+field+'"]');
+ assert(toggle,'Переключатель '+field+' находится не в своей вкладке');
+}
 const group=page.querySelector('.cat-group');
 const appStyle=w.document.querySelector('style')?.textContent||'';assert(group&&appStyle.includes('.settings-page .cat-group{padding:8px 10px'),'Группы категорий не стали компактнее');
 const demo=page.querySelector('[data-a="demoload"]')?.closest('section');
 const install=page.querySelector('[data-a="inst"]')?.closest('section');
 const wipe=page.querySelector('[data-a="wipe"]');
-assert(demo&&install&&demo.compareDocumentPosition(install)&w.Node.DOCUMENT_POSITION_FOLLOWING,'Демо-данные расположены не перед установкой приложения');
-assert(install&&wipe&&(install.compareDocumentPosition(wipe)&w.Node.DOCUMENT_POSITION_FOLLOWING),'Удаление данных должно находиться в самом низу настроек после установки приложения');
+assert(demo?.closest('[data-settings-panel="data"]')&&install?.closest('[data-settings-panel="updates"]'),'Демо-данные и установка находятся не в своих вкладках');
+assert(wipe?.closest('[data-settings-panel="data"]')&&(demo.compareDocumentPosition(wipe)&w.Node.DOCUMENT_POSITION_FOLLOWING),'Удаление данных должно находиться внизу вкладки «Данные»');
+});
+await test('Ctrl+Z и Ctrl+Y отменяют и возвращают перемещение пункта меню',()=>{
+ const state=fixture();state.set.layoutEdit=true;api.setState(state);api.action('nav','home');
+ api.action('nav-to-other','reports');
+ const inOther=()=>Boolean(w.document.querySelector('#nav-other-list [data-id="reports"]'));
+ const shortcut=(key,code)=>w.document.body.dispatchEvent(new w.KeyboardEvent('keydown',{key,code,ctrlKey:true,bubbles:true,cancelable:true}));
+ assert(inOther(),'Пункт не переместился в «Прочее»');
+ shortcut('я','KeyZ');assert(!inOther(),'Отмена перемещения не сработала');
+ shortcut('н','KeyY');assert(inOther(),'Возврат перемещения не сработал');
 });
 await test('Режим компоновки не добавляет зелёную обводку блокам',()=>{
 api.setState(fixture());api.action('nav','set');
