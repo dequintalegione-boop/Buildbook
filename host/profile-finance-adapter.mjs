@@ -203,8 +203,10 @@ export function createProfileFinanceAdapter({ profileStore, buildTransaction } =
         throw error;
       }
       const committedTransaction = { ...transaction, id: operationId };
+      const stockCategories = profile.state.categories?.e?.[profile.state.stockGroup];
+      const isStockCategory = Array.isArray(stockCategories) && stockCategories.includes(committedTransaction.cat);
       if (committedTransaction.kind === 'e'
-        && committedTransaction.grp === profile.state.stockGroup
+        && (committedTransaction.grp === profile.state.stockGroup || isStockCategory)
         && Array.isArray(profile.state.batches)
         && !committedTransaction.batchId) {
         const quantity = Number.isInteger(committedTransaction.qty) && committedTransaction.qty > 0 ? committedTransaction.qty : 1;
