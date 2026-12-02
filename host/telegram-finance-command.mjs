@@ -205,7 +205,12 @@ export function buildTelegramFinanceTransactionFromUpdate(update, options) {
     throw error;
   }
   try {
-    return buildTelegramFinanceTransaction(command, { ...options, updateCategory: update?.telegramCategory || null });
+    const sentAtSeconds = Number(update?.message?.date);
+    const sentAt = Number.isSafeInteger(sentAtSeconds) && sentAtSeconds > 0
+      ? new Date(sentAtSeconds * 1000)
+      : null;
+    const now = sentAt && Number.isFinite(sentAt.getTime()) ? sentAt : options?.now || new Date();
+    return buildTelegramFinanceTransaction(command, { ...options, now, updateCategory: update?.telegramCategory || null });
   } catch (error) {
     error.permanent = true;
     throw error;
