@@ -1,7 +1,17 @@
-function safeError(error) {
+const errorMessages = new Map([
+  ['TELEGRAM_AUTH_FAILED', 'Telegram отклонил токен. Проверьте его в BotFather и повторите настройку бота.'],
+  ['TELEGRAM_POLL_CONFLICT', 'Telegram не отдаёт сообщения. Проверьте, выключен ли webhook и остановлены ли другие экземпляры этого бота.'],
+  ['TELEGRAM_POLL_TIMEOUT', 'Telegram не ответил вовремя. Buildbook повторит запрос.'],
+  ['TELEGRAM_POLL_FAILED', 'Не удалось связаться с Telegram. Проверьте доступ к Telegram Bot API.'],
+  ['TELEGRAM_RATE_LIMITED', 'Telegram временно ограничил запросы. Buildbook повторит попытку после паузы.'],
+]);
+
+export function safeTelegramServiceError(error) {
   // Exception messages can contain raw Telegram text, local paths, request
   // URLs, or credentials. Keep only a constrained code and a fixed message.
-  return {
+  const code = error?.code;
+  const message = errorMessages.get(code);
+  return message ? { code, message } : {
     code: 'TELEGRAM_SERVICE_ERROR',
     message: 'Ошибка сервиса Telegram; подробности исключения не сохраняются.',
   };
@@ -21,7 +31,7 @@ export function createTelegramStatus({ now = () => new Date().toISOString() } = 
 
   return Object.freeze({
     started() {
-      state = { ...state, startedAt: now(), lastError: null, consecutiveFailures: 0 };
+      state = { ...state, startedAt: now(), lastCycleAt: null, lastError: null, consecutiveFailures: 0 };
     },
     cycle(result) {
       state = {
@@ -36,7 +46,7 @@ export function createTelegramStatus({ now = () => new Date().toISOString() } = 
     error(error) {
       state = {
         ...state,
-        lastError: { ...safeError(error), at: now() },
+        lastError: { ...safeTelegramServiceError(error), at: now() },
         consecutiveFailures: state.consecutiveFailures + 1,
       };
     },

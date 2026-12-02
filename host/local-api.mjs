@@ -6,6 +6,7 @@ import { readFile, lstat, realpath } from 'node:fs/promises';
 import { resolve, relative, isAbsolute, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
+import { safeTelegramServiceError } from './telegram-status.mjs';
 
 const MAX_BODY_BYTES = 34 * 1024 * 1024;
 const SUPPORTED_PROFILE_SCHEMA_VERSION = 5;
@@ -788,7 +789,7 @@ export function createLocalApiServer({ profileStore, accessToken, getTelegramSta
             completed: count(queue?.completed),
             rejected: count(queue?.rejected),
             lastError: rawTelegram?.lastError ? {
-              code: 'TELEGRAM_SERVICE_ERROR',
+              code: safeTelegramServiceError(rawTelegram.lastError).code,
               at: timestamp(rawTelegram.lastError.at),
             } : null,
           },
@@ -992,8 +993,7 @@ export function createLocalApiServer({ profileStore, accessToken, getTelegramSta
             rejected: count(queue.rejected),
           } : null,
           lastError: raw?.lastError ? {
-            code: 'TELEGRAM_SERVICE_ERROR',
-            message: 'Ошибка сервиса Telegram; подробности исключения не сохраняются.',
+            ...safeTelegramServiceError(raw.lastError),
             at: timestamp(raw.lastError.at),
           } : null,
         };

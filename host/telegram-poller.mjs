@@ -66,7 +66,7 @@ export function createTelegramPoller({ botToken, gate, offsetStore, fetchImpl = 
         const request = (async () => {
           let response;
           try {
-            response = await fetchImpl(url, { method: 'GET', signal: controller.signal });
+            response = await fetchImpl(url, { method: 'GET', signal: controller.signal, redirect: 'error' });
           } catch (error) {
             if (timedOut) {
               const timeoutError = new Error('Telegram getUpdates request timed out.');
@@ -86,7 +86,7 @@ export function createTelegramPoller({ botToken, gate, offsetStore, fetchImpl = 
             const error = new Error('Telegram returned an invalid getUpdates response (HTTP/API error).');
             error.code = response?.status === 429 ? 'TELEGRAM_RATE_LIMITED'
               : response?.status === 401 || response?.status === 403 ? 'TELEGRAM_AUTH_FAILED'
-                : 'TELEGRAM_HTTP_ERROR';
+                : response?.status === 409 ? 'TELEGRAM_POLL_CONFLICT' : 'TELEGRAM_HTTP_ERROR';
             const retryAfter = body?.parameters?.retry_after;
             if (Number.isSafeInteger(retryAfter) && retryAfter > 0) {
               error.retryAfterMs = Math.min(retryAfter, 3600) * 1000;

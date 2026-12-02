@@ -10,7 +10,8 @@ export async function configureTelegramHost({
   if (typeof token !== 'string' || typeof userId !== 'string' || !/^[1-9]\d{0,15}$/.test(userId)) {
     throw new TypeError('A Telegram token and numeric user ID are required.');
   }
-  const bot = await createTelegramBotApi({ fetchImpl }).getMe(token);
+  const botApi = createTelegramBotApi({ fetchImpl });
+  const bot = await botApi.getMe(token);
   if (String(token.split(':', 1)[0]) !== bot.id) throw new Error('Telegram returned a mismatched bot identity.');
 
   const stored = await profileStore.read();
@@ -42,6 +43,7 @@ export async function configureTelegramHost({
     }
   }
 
+  await botApi.checkPollingMode(token);
   await updateTelegramEnvFile({
     envFile: resolve(appRoot, '.env'),
     values: {

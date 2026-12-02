@@ -38,7 +38,9 @@ test('updates only allowlisted Telegram keys atomically and keeps a protected ba
     const backup = (await readdir(dir)).find(name => name.startsWith('.env.backup-'));
     assert.ok(backup);
     assert.match(await readFile(join(dir, backup), 'utf8'), /old-token/);
-    assert.equal((await lstat(envFile)).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') {
+      assert.equal((await lstat(envFile)).mode & 0o777, 0o600);
+    }
   });
 });
 

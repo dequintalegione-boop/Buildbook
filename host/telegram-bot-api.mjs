@@ -30,7 +30,7 @@ export function createTelegramBotApi({ fetchImpl = globalThis.fetch, timeoutMs =
       error.code = 'TELEGRAM_TOKEN_FORMAT';
       throw error;
     }
-    if (!['getMe', 'getMyCommands', 'setMyCommands'].includes(method)) {
+    if (!['getMe', 'getWebhookInfo', 'getMyCommands', 'setMyCommands'].includes(method)) {
       throw new TypeError('Unsupported Telegram Bot API method.');
     }
     const controller = new AbortController();
@@ -70,6 +70,15 @@ export function createTelegramBotApi({ fetchImpl = globalThis.fetch, timeoutMs =
   return Object.freeze({
     async getMe(token) {
       return safeBotProfile(await call(token, 'getMe'));
+    },
+    async checkPollingMode(token) {
+      const webhook = await call(token, 'getWebhookInfo');
+      if (typeof webhook?.url !== 'string') throw new Error('Telegram вернул некорректный статус webhook.');
+      if (webhook.url) {
+        const error = new Error('У бота активен webhook. Отключите его в прежней интеграции или используйте отдельного бота для Buildbook.');
+        error.code = 'TELEGRAM_WEBHOOK_ACTIVE';
+        throw error;
+      }
     },
     async getMyCommands(token) {
       const commands = await call(token, 'getMyCommands');

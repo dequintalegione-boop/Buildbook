@@ -243,6 +243,7 @@ test('finance and stats commands are disabled by default and can be enabled inde
   const settings = { income: false, expense: false, stats: false, help: true };
   const apply = createTelegramCommandAdapter({
     profileStore: store,
+    now: () => new Date(2026, 10, 15, 12),
     getCommandSettings: async () => ({ ...settings }),
   });
   const expenseUpdate = { update_id: 50, message: { text: '/расход 40 Обед' } };

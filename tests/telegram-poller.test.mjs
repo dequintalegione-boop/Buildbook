@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTelegramPoller } from '../host/telegram-poller.mjs';
+import { createTelegramStatus } from '../host/telegram-status.mjs';
+
+test('a Telegram polling conflict keeps the checkpoint and exposes safe recovery guidance', async () => {
+  const poller = createTelegramPoller({
+    botToken: 'test-secret-token',
+    gate: { accept: async () => assert.fail('must not accept updates') },
+    offsetStore: { read: async () => 12, write: async () => assert.fail('must not checkpoint') },
+    fetchImpl: async () => new Response(JSON.stringify({
+      ok: false, error_code: 409, description: 'private conflict details',
+    }), { status: 409 }),
+    timeoutSeconds: 0,
+  });
+  const status = createTelegramStatus();
+  await assert.rejects(poller.pollOnce(), error => {
+    status.error(error);
+    return error.code === 'TELEGRAM_POLL_CONFLICT';
+  });
+  assert.equal(await poller.readCheckpoint(), 12);
+  const { lastError } = status.snapshot();
+  assert.match(lastError.message, /webhook/);
+  assert.doesNotMatch(lastError.message, /private conflict details/);
+});
 
 function fixture({ updates = [], accept = async () => ({ accepted: true }), offset = null } = {}) {
   let savedOffset = offset;

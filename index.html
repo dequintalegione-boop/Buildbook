@@ -4079,7 +4079,7 @@ async function telegramSetupWizard(){
      const verified=await localTelegramRequest('/api/telegram/bot/verify',{method:'POST',body:JSON.stringify({token}),timeoutMs:30000});
      if(!verified.bot||String(verified.bot.id)!==String(bot.id))throw new Error('Токен относится к другому боту. Повторно проверьте токен или начните настройку заново.');
     }
-    const saved=await localTelegramRequest('/api/telegram/setup',{method:'POST',body:JSON.stringify({token,userId}),timeoutMs:30000});
+    const saved=await localTelegramRequest('/api/telegram/setup',{method:'POST',body:JSON.stringify({token,userId}),timeoutMs:65000});
     if(!saved.bot||String(saved.bot.id)!==String(bot.id))throw new Error('Сохранённый профиль бота не совпал с проверенным. Проверьте настройки и повторите попытку.');
     TELEGRAM_UI.botProfile=saved.bot;
     TELEGRAM_UI.checked=false;

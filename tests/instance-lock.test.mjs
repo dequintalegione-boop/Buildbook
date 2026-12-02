@@ -24,7 +24,7 @@ test('instance lock rejects a second owner and can be reacquired after release',
 
 test('instance lock requires an absolute path and a valid pid', () => {
   assert.throws(() => acquireInstanceLock('relative.lock'), /absolute/);
-  assert.throws(() => acquireInstanceLock('/tmp/buildbook.lock', { pid: 0 }), /process ID/);
+  assert.throws(() => acquireInstanceLock(join(tmpdir(), 'buildbook.lock'), { pid: 0 }), /process ID/);
 });
 
 test('does not release a lock whose ownership marker changed', () => {
