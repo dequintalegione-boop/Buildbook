@@ -4937,6 +4937,7 @@ async function initializeCanonicalStorage(){
  if(!canonical.state)throw new Error('Файловый профиль локального хоста пуст. Сначала вернитесь в IndexedDB, подключите локальный хост и импортируйте резервную копию профиля в настройках.');
 }
 let canonicalRefreshRunning=false;
+let externalTelegramSyncRunning=false;
 function canRefreshCanonicalProfile(){
  return !document.hidden&&!storageDirty&&!storageConflict&&!APP_FATAL_ERROR
   &&!document.querySelector('.ov')&&!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
@@ -4961,12 +4962,31 @@ async function refreshCanonicalProfile(){
   canonicalRefreshRunning=false;
  }
 }
+async function refreshExternalTelegramTransactions(){
+ if(externalTelegramSyncRunning||document.hidden||STORAGE_MODE==='canonical'||!isLocalHostOrigin()||!TELEGRAM_UI.connected||storageConflict||APP_FATAL_ERROR||document.querySelector('.ov'))return;
+ externalTelegramSyncRunning=true;
+ try{
+  const remote=await localTelegramRequest('/api/profile',{timeoutMs:5000});
+  const remoteTx=Array.isArray(remote?.profile?.state?.tx)?remote.profile.state.tx:[];
+  const localIds=new Set(Array.isArray(S.tx)?S.tx.map(item=>item&&item.id).filter(Boolean):[]);
+  const additions=remoteTx.filter(item=>item&&item.id&&!localIds.has(item.id));
+  if(!additions.length)return;
+  S.tx.push(...JSON.parse(JSON.stringify(additions)));
+  storageDirty=true;
+  save.skip=1;
+  await save();
+  render();
+ }catch{
+  // The next polling cycle retries without interrupting the interface.
+ }finally{externalTelegramSyncRunning=false}
+}
 APP_READY=(async()=>{
  try{
   await initializeCanonicalStorage();
   await load();
   theme();render();
   if(canonicalRuntime)setInterval(refreshCanonicalProfile,1000);
+  else if(isLocalHostOrigin())setInterval(refreshExternalTelegramTransactions,1000);
   if(isLocalHostOrigin()&&STORAGE_MODE!=='canonical')void autoConnectLocalHost();
   if(navigator.storage&&navigator.storage.persist&&STORAGE_MODE==='indexeddb')navigator.storage.persist().catch(()=>{});
   return true;
@@ -4987,6 +5007,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 addEventListener('focus',()=>{
  if(V.tab==='tx'&&canonicalRuntime&&!document.hidden)void refreshCanonicalProfile();
+ if(V.tab==='tx'&&!canonicalRuntime&&!document.hidden)void refreshExternalTelegramTransactions();
 });
 addEventListener('pageshow',()=>{
  if(V.tab==='telegram'&&!TEST_MODE&&!document.hidden){
