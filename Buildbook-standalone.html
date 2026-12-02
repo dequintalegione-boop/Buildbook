@@ -5014,7 +5014,7 @@ APP_READY=(async()=>{
   await initializeCanonicalStorage();
   await load();
   theme();render();
-  if(canonicalRuntime)setInterval(refreshCanonicalProfile,2000);
+  if(canonicalRuntime)setInterval(refreshCanonicalProfile,1000);
   if(isLocalHostOrigin()&&STORAGE_MODE!=='canonical')void autoConnectLocalHost();
   if(navigator.storage&&navigator.storage.persist&&STORAGE_MODE==='indexeddb')navigator.storage.persist().catch(()=>{});
   return true;
@@ -5032,6 +5032,9 @@ document.addEventListener('visibilitychange',()=>{
   if(isLocalHostOrigin()&&!TELEGRAM_UI.connected)autoConnectLocalHost();
   else if(!TELEGRAM_UI.checking)refreshTelegramStatus(false);
  }
+});
+addEventListener('focus',()=>{
+ if(V.tab==='tx'&&canonicalRuntime&&!document.hidden)void refreshCanonicalProfile();
 });
 addEventListener('pageshow',()=>{
  if(V.tab==='telegram'&&!TEST_MODE&&!document.hidden){
