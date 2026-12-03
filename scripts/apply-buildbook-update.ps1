@@ -12,6 +12,7 @@
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'test-buildbook-ready.ps1')
 Set-StrictMode -Version Latest
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $CommitSha = $CommitSha.ToLowerInvariant()
@@ -95,7 +96,7 @@ function Recover-InterruptedUpdate {
   Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
 }
 function Verify-SignedPackage([string]$PackageRoot) {
-  $verifier = Join-Path $PackageRoot 'scripts\verify-buildbook-package.mjs'
+  $verifier = Join-Path $PSScriptRoot 'verify-buildbook-package.mjs'
   if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) { throw 'В релизном пакете отсутствует модуль проверки подписи.' }
   foreach ($required in @('release-manifest.json','release-manifest.sig','release-public-key.pem')) {
     if (-not (Test-Path -LiteralPath (Join-Path $PackageRoot $required) -PathType Leaf)) { throw 'В релизном пакете отсутствует файл криптографической проверки: ' + $required }
@@ -121,12 +122,7 @@ function Wait-BuildbookHost([int]$TimeoutSeconds) {
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
   while ((Get-Date) -lt $deadline) {
     try {
-      $envText = Get-Content -LiteralPath (Join-Path $installRoot '.env') -Raw -ErrorAction Stop
-      $tokenMatch = [regex]::Match($envText, '(?m)^BUILDBOOK_LOCAL_API_TOKEN=(.+)$')
-      if (-not $tokenMatch.Success) { throw 'В .env отсутствует секрет локального API.' }
-      $response = Invoke-WebRequest -Uri ('http://127.0.0.1:' + $hostPort + '/api/health') -Headers @{ Authorization = 'Bearer ' + $tokenMatch.Groups[1].Value.Trim() } -UseBasicParsing -TimeoutSec 2
-      $health = $response.Content | ConvertFrom-Json
-      if ($response.StatusCode -eq 200 -and $health.ok -eq $true -and $health.service -eq 'buildbook-local-host') { return $true }
+      if (Test-BuildbookReady $InstallRoot) { return $true }
     } catch { }
     Start-Sleep -Seconds 1
   }
@@ -172,7 +168,7 @@ function Expand-VerifiedArchive([string]$ArchivePath, [string]$Destination) {
       if (-not $seen.Add($relativePath)) { throw 'Архив содержит повторяющиеся пути.' }
       $unixType = ($entry.ExternalAttributes -shr 16) -band 0xF000
       if ($unixType -eq 0xA000) { throw 'Символические ссылки в обновлении запрещены.' }
-      $targetPath = [System.IO.Path]::GetFullPath((Join-Path $Destination $relativePath))
+      $targetPath = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $Destination $rootName) $relativePath))
       $destinationPrefix = $Destination.TrimEnd('\') + '\'
       if (-not $targetPath.StartsWith($destinationPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Путь из архива выходит за пределы временной папки.' }
       if ($isDirectory) {
@@ -213,7 +209,7 @@ try {
   Write-UpdateState 'preparing'
   New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
   $archivePath = Join-Path $tempRoot 'buildbook.zip'
-  $archiveUrl = 'https://github.com/dequintalegione-boop/Buildbook/archive/' + $CommitSha + '.zip'
+  $archiveUrl = 'https://github.com/dequintalegione-boop/Buildbook/releases/latest/download/Buildbook-signed.zip'
   Invoke-WebRequest -Uri $archiveUrl -OutFile $archivePath -UseBasicParsing -TimeoutSec 180
   if (-not (Test-Path -LiteralPath $archivePath -PathType Leaf) -or (Get-Item -LiteralPath $archivePath).Length -lt 1024 -or (Get-Item -LiteralPath $archivePath).Length -gt 250MB) {
     throw 'GitHub вернул архив недопустимого размера.'
@@ -226,6 +222,8 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot $requiredPath) -PathType Leaf)) { throw ('В архиве отсутствует обязательный файл: ' + $requiredPath) }
   }
   Verify-SignedPackage -PackageRoot $sourceRoot
+  $signedManifest = Get-Content -LiteralPath (Join-Path $sourceRoot 'release-manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ([string]$signedManifest.commit -ne $CommitSha) { throw 'Проверенный релиз для запрошенной версии ещё не опубликован.' }
   $archiveRootName = Split-Path -Leaf $sourceRoot
   $archiveSha = $archiveRootName.Substring('Buildbook-'.Length)
   if (-not $CommitSha.StartsWith($archiveSha, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -260,7 +258,7 @@ try {
   $installStarted = $true
   Write-UpdateState 'installing'
   $newProgramFiles = Remove-StaleProgramFiles -SourceRoot $sourceRoot
-  Invoke-Robocopy -Source $sourceRoot -Destination $InstallRoot -ExtraArguments @('/MIR', '/COPY:DAT', '/DCOPY:DAT', '/R:2', '/W:1', '/XD', '.git', 'node_modules', 'data', 'updates', '/XF', '.env', 'local-host.log', '*.tmp')
+  Invoke-Robocopy -Source $sourceRoot -Destination $InstallRoot -ExtraArguments @('/E', '/XJ', '/COPY:DAT', '/DCOPY:DAT', '/R:2', '/W:1', '/XD', '.git', 'node_modules', 'data', 'updates', '/XF', '.env', 'local-host.log', '*.tmp')
   Write-ProgramManifest -Files $newProgramFiles
 
   $installedMarker = Get-Content -LiteralPath $markerPath -Raw -Encoding UTF8 | ConvertFrom-Json

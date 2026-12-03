@@ -5,6 +5,7 @@ $project = Join-Path $repo 'installer\BuildbookSetup.csproj'
 $out = Join-Path $repo 'dist\installer'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 dotnet publish $project -c $Configuration -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $out
+if ($LASTEXITCODE -ne 0) { throw "Сборка установщика завершилась с кодом $LASTEXITCODE." }
 $exe = Join-Path $out 'Buildbook-Setup.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Buildbook-Setup.exe не был собран.' }
 $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()

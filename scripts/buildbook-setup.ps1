@@ -20,7 +20,7 @@ $functionNewShortcuts = {
   $lnk=$shell.CreateShortcut((Join-Path $start 'Остановить Buildbook.lnk'));$lnk.TargetPath=$target;$lnk.Arguments='-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+$stopScript+'"';$lnk.WorkingDirectory=$InstallPath;$lnk.Description='Остановить Buildbook';$lnk.Save()
 }
 $saved=Join-Path $env:LOCALAPPDATA 'Buildbook\install-path.json'
-$default=''
+$default=Join-Path $env:LOCALAPPDATA 'Programs\Buildbook'
 if(Test-Path $saved){try{$default=[string]((Get-Content $saved -Raw|ConvertFrom-Json).installPath)}catch{}}
 $form=New-Object Windows.Forms.Form
 $form.Text='Buildbook — мастер установки';$form.StartPosition='CenterScreen';$form.Size=New-Object Drawing.Size(620,440);$form.MinimumSize=$form.Size;$form.BackColor=[Drawing.Color]::FromArgb(20,29,32);$form.ForeColor=[Drawing.Color]::White
@@ -43,8 +43,26 @@ $go=New-Object Windows.Forms.Button;$go.Text='Продолжить';$go.Location
   $selected=$modeBox.SelectedIndex; $argMode=@('auto','install','update','repair')[$selected];$path=[IO.Path]::GetFullPath($pathBox.Text)
   if([IO.Path]::GetFileName($path.TrimEnd([char]92)) -ine 'Buildbook'){$path=Join-Path $path 'Buildbook'}
   $status.Text='Выполняется установка. Не закрывайте окно…';$go.Enabled=$false;$browse.Enabled=$false;$modeBox.Enabled=$false
-  $psi=New-Object Diagnostics.ProcessStartInfo;$psi.FileName='powershell.exe';$psi.Arguments='-NoLogo -NoProfile -ExecutionPolicy Bypass -File "'+$core+'" -Mode '+$argMode+' -InstallRoot "'+$path+'"'+($(if(-not $launch.Checked){' -NoLaunch'}else{''}));$psi.UseShellExecute=$false;$p=[Diagnostics.Process]::Start($psi);while(-not $p.HasExited){[Windows.Forms.Application]::DoEvents();Start-Sleep -Milliseconds 100};$code=$p.ExitCode
+  $cancel.Enabled=$false
+  $pathBox.Enabled=$false
+  try {
+    $psi=New-Object Diagnostics.ProcessStartInfo
+    $psi.FileName=Join-Path $PSHOME 'powershell.exe'
+    $psi.Arguments='-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File "'+$core+'" -Mode '+$argMode+' -InstallRoot "'+$path+'"'+($(if(-not $launch.Checked){' -NoLaunch'}else{''}))
+    $psi.UseShellExecute=$false
+    $psi.CreateNoWindow=$true
+    $process=[Diagnostics.Process]::Start($psi)
+    try {
+      while(-not $process.HasExited){[Windows.Forms.Application]::DoEvents();Start-Sleep -Milliseconds 100}
+      $code=$process.ExitCode
+    } finally { $process.Dispose() }
+  } catch {
+    $status.Text='Не удалось запустить установку: '+$_.Exception.Message
+    $go.Enabled=$true;$browse.Enabled=$true;$modeBox.Enabled=$true
+    return
+  } finally { $cancel.Enabled=$true;$pathBox.Enabled=$true }
   if($code -eq 0){& $functionNewShortcuts $path;if($autoStart.Checked){$startup=[Environment]::GetFolderPath('Startup');$shell=New-Object -ComObject WScript.Shell;$lnk=$shell.CreateShortcut((Join-Path $startup 'Buildbook.lnk'));$lnk.TargetPath=(Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe');$lnk.Arguments='-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+(Join-Path $path 'scripts\start-buildbook-local-host.ps1')+'"';$lnk.WorkingDirectory=$path;$lnk.Save()};$status.Text='Готово. Buildbook успешно установлен.';[Windows.Forms.MessageBox]::Show('Установка Buildbook завершена.','Buildbook',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information)|Out-Null;$form.Close()}else{$status.Text='Установка завершилась с ошибкой (код '+$code+').';$go.Text='Повторить';$go.Enabled=$true;$browse.Enabled=$true;$modeBox.Enabled=$true}
 });$form.Controls.Add($go);$form.AcceptButton=$go;$form.CancelButton=$cancel;$form.AutoScaleMode=[Windows.Forms.AutoScaleMode]::Font;$form.AutoScroll=$true;$form.KeyPreview=$true;$modeBox.TabIndex=0;$pathBox.TabIndex=1;$browse.TabIndex=2;$launch.TabIndex=3;$autoStart.TabIndex=4;$openLog.TabIndex=5;$copyInfo.TabIndex=6;$cancel.TabIndex=7;$go.TabIndex=8
 $timer=New-Object Windows.Forms.Timer;$timer.Interval=300;$timer.Add_Tick({$log=Join-Path $env:LOCALAPPDATA 'Buildbook\logs\install.log';if(Test-Path $log){$last=Get-Content $log -Tail 1 -ErrorAction SilentlyContinue;if($last){$status.Text=$last -replace '^\[[^]]+\]\s*\w+\s*','';if($status.Text -match 'Провер|систем'){ $progress.Value=10 }elseif($status.Text -match 'скач|архив'){ $progress.Value=30 }elseif($status.Text -match 'копи|резерв'){ $progress.Value=50 }elseif($status.Text -match 'установ|файл'){ $progress.Value=70 }elseif($status.Text -match 'запуск|хост'){ $progress.Value=90 }elseif($status.Text -match 'заверш'){ $progress.Value=100 }}}});$timer.Start()
+$form.Add_FormClosing({if(-not $cancel.Enabled){$_.Cancel=$true}})
 [void]$form.ShowDialog()

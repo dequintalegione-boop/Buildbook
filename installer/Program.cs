@@ -10,12 +10,13 @@ internal static class Program
     private static int Main()
     {
         var tempRoot = Path.Combine(Path.GetTempPath(), "Buildbook-Setup-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempRoot);
         try
         {
+            Directory.CreateDirectory(tempRoot);
             Extract("BuildbookSetup.buildbook-setup.ps1", Path.Combine(tempRoot, "buildbook-setup.ps1"));
             Extract("BuildbookSetup.install-buildbook.ps1", Path.Combine(tempRoot, "install-buildbook.ps1"));
             Extract("BuildbookSetup.verify-buildbook-package.mjs", Path.Combine(tempRoot, "verify-buildbook-package.mjs"));
+            Extract("BuildbookSetup.test-buildbook-ready.ps1", Path.Combine(tempRoot, "test-buildbook-ready.ps1"));
             var psi = new ProcessStartInfo
             {
                 FileName = ResolvePowerShell(),
@@ -68,6 +69,6 @@ internal static class Program
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var systemPowerShell = Path.Combine(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
         if (File.Exists(systemPowerShell)) return systemPowerShell;
-        return "powershell.exe";
+        throw new FileNotFoundException("Не найден системный Windows PowerShell, необходимый для запуска мастера.");
     }
 }

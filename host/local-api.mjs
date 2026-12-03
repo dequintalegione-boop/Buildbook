@@ -491,15 +491,6 @@ export function createLocalApiServer({ profileStore, accessToken, getTelegramSta
     const sessionMatches = !!session && session.expiresAt > now();
     if (session && !sessionMatches) sessions.delete(sessionId);
     // The bootstrap bearer is a one-time exchange credential, not a reusable
-    // The installer uses the host token to probe readiness before a browser
-    // session exists. Keep this single operational endpoint available with
-    // the same bearer token; all other routes still require the HttpOnly
-    // browser session.
-    if (request.method === 'GET' && pathname === '/api/health' && tokenMatches) {
-      send(response, 200, { ok: true, service: 'buildbook-local-host' });
-      return;
-    }
-
     // API credential. All other routes require the HttpOnly browser session.
     if (!sessionMatches) {
       send(response, 401, { error: 'Требуется действующая сессия локального API.' });

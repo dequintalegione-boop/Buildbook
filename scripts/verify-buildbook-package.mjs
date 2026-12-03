@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createHash, createVerify } from 'node:crypto';
+import { createHash, createPublicKey, createVerify } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve, relative, join, isAbsolute } from 'node:path';
 
@@ -13,7 +13,11 @@ if (!root || !manifestPath || !signaturePath || !publicKeyPath) throw new Error(
 const packageRoot = resolve(root);
 const manifestBytes = await readFile(manifestPath);
 const signature = await readFile(signaturePath);
-const publicKey = await readFile(publicKeyPath, 'utf8');
+const publicKey = createPublicKey(await readFile(publicKeyPath));
+const fingerprint = createHash('sha256').update(publicKey.export({ type: 'spki', format: 'der' })).digest('hex');
+if (fingerprint !== '529a642ca9a468317b0afc2f9f7de5d40e0f94e21b99c68dc1a4043847be0db5') {
+  throw new Error('Release package signing key is not trusted.');
+}
 const verifier = createVerify('RSA-SHA256');
 verifier.update(manifestBytes); verifier.end();
 if (!verifier.verify(publicKey, signature)) throw new Error('Release manifest signature is invalid.');
@@ -27,4 +31,16 @@ for (const [file, expected] of Object.entries(manifest.files)) {
   const actual = createHash('sha256').update(await readFile(target)).digest('hex');
   if (actual.toLowerCase() !== String(expected).toLowerCase()) throw new Error('Release package hash mismatch: ' + file);
 }
+const metadata = new Set(['release-manifest.json', 'release-manifest.sig', 'release-public-key.pem']);
+async function checkContents(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const target = join(directory, entry.name);
+    const name = relative(packageRoot, target).replaceAll('\\', '/');
+    if (entry.isDirectory()) await checkContents(target);
+    else if (!entry.isFile() || (!metadata.has(name) && !Object.hasOwn(manifest.files, name))) {
+      throw new Error('Unexpected release package entry: ' + name);
+    }
+  }
+}
+await checkContents(packageRoot);
 process.stdout.write(JSON.stringify({ ok: true, application: manifest.application, commit: manifest.commit, files: Object.keys(manifest.files).length }));
