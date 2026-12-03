@@ -3606,8 +3606,8 @@ function triggerFileDownload(blob,filename){
 }
 const WINDOWS_INSTALLER_URL='https://github.com/dequintalegione-boop/Buildbook/releases/latest/download/Buildbook-Setup.exe';
 function downloadWindowsInstallerBundle(){
- const link=document.createElement('a');link.href=WINDOWS_INSTALLER_URL;link.target='_blank';link.rel='noopener';link.style.display='none';document.body.appendChild(link);link.click();link.remove();
- toast('Buildbook-Setup.exe отправлен в загрузки. Запустите графический мастер установки.');
+ const link=document.createElement('a');link.href=WINDOWS_INSTALLER_URL;link.download='Buildbook-Setup.exe';link.target='_blank';link.rel='noopener';link.style.display='none';document.body.appendChild(link);link.click();link.remove();
+ toast('Открыта загрузка Buildbook-Setup.exe — графического мастера установки.');
 }
 function downloadBackup(filename,markDate){
  try{
