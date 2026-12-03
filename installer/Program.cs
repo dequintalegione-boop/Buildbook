@@ -19,7 +19,7 @@ internal static class Program
             var psi = new ProcessStartInfo
             {
                 FileName = ResolvePowerShell(),
-                Arguments = $"-NoLogo -NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(tempRoot, "buildbook-setup.ps1")}\"",
+                Arguments = $"-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File \"{Path.Combine(tempRoot, "buildbook-setup.ps1")}\"",
                 WorkingDirectory = tempRoot,
                 UseShellExecute = false,
                 CreateNoWindow = true,
