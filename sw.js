@@ -1,8 +1,10 @@
-/* Buildbook service worker — buildbook-78
+/* Buildbook service worker — buildbook-79
  * Network-first shell. Injects telegram-overrides.js only at the REAL document
  * end (never into the first </body> that appears inside JS print templates).
  */
-const C = 'buildbook-78';
+// Bump this whenever the app shell changes.  Without a new cache key an
+// already-installed PWA can keep serving an old button handler indefinitely.
+const C = 'buildbook-79';
 const PRECACHE = [
   './',
   './index.html',
