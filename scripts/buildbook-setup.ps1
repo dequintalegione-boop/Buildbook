@@ -9,7 +9,7 @@ $functionNewShortcuts = {
   $shell=New-Object -ComObject WScript.Shell
   $start=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Buildbook';New-Item $start -ItemType Directory -Force|Out-Null
   $desktop=[Environment]::GetFolderPath('Desktop')
-  $hostScript=Join-Path $InstallPath 'scripts\start-buildbook-local-host.ps1'
+  $hostScript=Join-Path $InstallPath 'scripts\launch-buildbook.ps1'
   $target=(Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe')
   $removeScript=Join-Path $InstallPath 'scripts\uninstall-buildbook.ps1'
   foreach($folder in @($desktop,$start)){$lnk=$shell.CreateShortcut((Join-Path $folder 'Buildbook.lnk'));$lnk.TargetPath=$target;$lnk.Arguments='-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+$hostScript+'"';$lnk.WorkingDirectory=$InstallPath;$lnk.Description='Buildbook';$lnk.Save()}
