@@ -3,6 +3,8 @@ $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 $Code=@{Ok=0;General=1;Host=2;Download=3;Dependencies=4;Cancelled=5;Locked=6;Rollback=7;Package=8;Disk=9;Restore=10}
 $settingsDir=Join-Path $env:LOCALAPPDATA 'Buildbook'; $settingsPath=Join-Path $settingsDir 'install-path.json'; $logDir=Join-Path $settingsDir 'logs'; $logPath=Join-Path $logDir 'install.log'; $lockPath=Join-Path $settingsDir 'installer.lock'; $tempRoot=Join-Path $env:TEMP ('Buildbook-installer-'+[guid]::NewGuid().ToString('N')); $repo='dequintalegione-boop/Buildbook'; $port=43127; $lockStream=$null; $backupRoot=$null; $changed=$false
+ $progressPath=Join-Path $settingsDir 'install-progress.json'
+function Set-Progress([int]$p,[string]$s){try{AtomicWrite $progressPath (@{progress=$p;stage=$s;updatedAt=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json)}catch{} }
 function Log([string]$m,[string]$l='INFO'){try{New-Item $logDir -ItemType Directory -Force|Out-Null;Add-Content $logPath ('[{0}] {1} {2}' -f (Get-Date).ToString('s'),$l,$m) -Encoding UTF8}catch{}}
 function Fail([int]$c,[string]$m){Log $m 'ERROR';try{Add-Type -AssemblyName System.Windows.Forms;[Windows.Forms.MessageBox]::Show($m,'Buildbook — установщик',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error)|Out-Null}catch{Write-Error $m};exit $c}
 function AtomicWrite([string]$p,[string]$t){$q=$p+'.'+[guid]::NewGuid().ToString('N')+'.tmp';try{[IO.File]::WriteAllText($q,$t,(New-Object Text.UTF8Encoding($false)));Move-Item $q $p -Force}finally{if(Test-Path $q){Remove-Item $q -Force -ErrorAction SilentlyContinue}}}
