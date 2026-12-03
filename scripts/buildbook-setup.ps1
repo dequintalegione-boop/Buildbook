@@ -1,0 +1,41 @@
+﻿param([string]$Mode='auto')
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$root=Split-Path -Parent $PSScriptRoot
+$core=Join-Path $PSScriptRoot 'install-buildbook.ps1'
+$functionNewShortcuts = {
+  param([string]$InstallPath)
+  $shell=New-Object -ComObject WScript.Shell
+  $start=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Buildbook';New-Item $start -ItemType Directory -Force|Out-Null
+  $desktop=[Environment]::GetFolderPath('Desktop')
+  $hostScript=Join-Path $InstallPath 'scripts\start-buildbook-local-host.ps1'
+  $target=(Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe')
+  $removeScript=Join-Path $InstallPath 'scripts\uninstall-buildbook.ps1'
+  foreach($folder in @($desktop,$start)){$lnk=$shell.CreateShortcut((Join-Path $folder 'Buildbook.lnk'));$lnk.TargetPath=$target;$lnk.Arguments='-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+$hostScript+'"';$lnk.WorkingDirectory=$InstallPath;$lnk.Description='Buildbook';$lnk.Save()}
+  $lnk=$shell.CreateShortcut((Join-Path $start 'Удалить Buildbook.lnk'));$lnk.TargetPath=$target;$lnk.Arguments='-NoLogo -NoProfile -ExecutionPolicy Bypass -File "'+$removeScript+'"';$lnk.WorkingDirectory=$InstallPath;$lnk.Description='Удалить Buildbook';$lnk.Save()
+}
+$saved=Join-Path $env:LOCALAPPDATA 'Buildbook\install-path.json'
+$default=''
+if(Test-Path $saved){try{$default=[string]((Get-Content $saved -Raw|ConvertFrom-Json).installPath)}catch{}}
+$form=New-Object Windows.Forms.Form
+$form.Text='Buildbook — мастер установки';$form.StartPosition='CenterScreen';$form.Size=New-Object Drawing.Size(620,390);$form.MinimumSize=$form.Size;$form.BackColor=[Drawing.Color]::FromArgb(20,29,32);$form.ForeColor=[Drawing.Color]::White
+$title=New-Object Windows.Forms.Label;$title.Text='Buildbook';$title.Font=New-Object Drawing.Font('Segoe UI',22,[Drawing.FontStyle]::Bold);$title.Location=New-Object Drawing.Point(28,22);$title.AutoSize=$true;$form.Controls.Add($title)
+$sub=New-Object Windows.Forms.Label;$sub.Text='Безопасная установка и обновление локального приложения';$sub.Location=New-Object Drawing.Point(31,65);$sub.AutoSize=$true;$form.Controls.Add($sub)
+$modeLabel=New-Object Windows.Forms.Label;$modeLabel.Text='Режим';$modeLabel.Location=New-Object Drawing.Point(32,112);$modeLabel.AutoSize=$true;$form.Controls.Add($modeLabel)
+$modeBox=New-Object Windows.Forms.ComboBox;$modeBox.DropDownStyle='DropDownList';$modeBox.Location=New-Object Drawing.Point(32,134);$modeBox.Size=New-Object Drawing.Size(540,28);[void]$modeBox.Items.AddRange(@('Автоматически','Установить','Обновить','Восстановить'));$modeBox.SelectedIndex=0;$form.Controls.Add($modeBox)
+$pathLabel=New-Object Windows.Forms.Label;$pathLabel.Text='Папка установки';$pathLabel.Location=New-Object Drawing.Point(32,181);$pathLabel.AutoSize=$true;$form.Controls.Add($pathLabel)
+$pathBox=New-Object Windows.Forms.TextBox;$pathBox.Location=New-Object Drawing.Point(32,203);$pathBox.Size=New-Object Drawing.Size(440,28);$pathBox.Text=$default;$form.Controls.Add($pathBox)
+$browse=New-Object Windows.Forms.Button;$browse.Text='Обзор…';$browse.Location=New-Object Drawing.Point(482,202);$browse.Size=New-Object Drawing.Size(90,30);$browse.Add_Click({$d=New-Object Windows.Forms.FolderBrowserDialog;$d.Description='Выберите родительскую папку Buildbook';if($d.ShowDialog() -eq 'OK'){$pathBox.Text=$d.SelectedPath}});$form.Controls.Add($browse)
+$launch=New-Object Windows.Forms.CheckBox;$launch.Text='Запустить Buildbook после установки';$launch.Checked=$true;$launch.Location=New-Object Drawing.Point(32,249);$launch.AutoSize=$true;$form.Controls.Add($launch)
+$status=New-Object Windows.Forms.Label;$status.Text='Готово к запуску';$status.Location=New-Object Drawing.Point(32,292);$status.AutoSize=$true;$form.Controls.Add($status)
+$cancel=New-Object Windows.Forms.Button;$cancel.Text='Отмена';$cancel.Location=New-Object Drawing.Point(382,315);$cancel.Size=New-Object Drawing.Size(90,32);$cancel.Add_Click({$form.Close()});$form.Controls.Add($cancel)
+$go=New-Object Windows.Forms.Button;$go.Text='Продолжить';$go.Location=New-Object Drawing.Point(482,315);$go.Size=New-Object Drawing.Size(90,32);$go.BackColor=[Drawing.Color]::FromArgb(60,200,190);$go.Add_Click({
+  if([string]::IsNullOrWhiteSpace($pathBox.Text)){$status.Text='Выберите папку установки.';return}
+  $selected=$modeBox.SelectedIndex; $argMode=@('auto','install','update','repair')[$selected];$path=[IO.Path]::GetFullPath($pathBox.Text)
+  if([IO.Path]::GetFileName($path.TrimEnd([char]92)) -ine 'Buildbook'){$path=Join-Path $path 'Buildbook'}
+  $status.Text='Выполняется установка. Не закрывайте окно…';$go.Enabled=$false;$browse.Enabled=$false;$modeBox.Enabled=$false
+  $psi=New-Object Diagnostics.ProcessStartInfo;$psi.FileName='powershell.exe';$psi.Arguments='-NoLogo -NoProfile -ExecutionPolicy Bypass -File "'+$core+'" -Mode '+$argMode+' -InstallRoot "'+$path+'"'+($(if(-not $launch.Checked){' -NoLaunch'}else{''}));$psi.UseShellExecute=$false;$p=[Diagnostics.Process]::Start($psi);while(-not $p.HasExited){[Windows.Forms.Application]::DoEvents();Start-Sleep -Milliseconds 100};$code=$p.ExitCode
+  if($code -eq 0){& $functionNewShortcuts $path;$status.Text='Готово. Buildbook успешно установлен.';[Windows.Forms.MessageBox]::Show('Установка Buildbook завершена.','Buildbook',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information)|Out-Null;$form.Close()}else{$status.Text='Установка завершилась с ошибкой (код '+$code+').';$go.Enabled=$true;$browse.Enabled=$true;$modeBox.Enabled=$true}
+});$form.Controls.Add($go);$form.AcceptButton=$go;$form.CancelButton=$cancel
+[void]$form.ShowDialog()
