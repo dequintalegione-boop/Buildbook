@@ -18,15 +18,27 @@ internal static class Program
             Extract("BuildbookSetup.verify-buildbook-package.mjs", Path.Combine(tempRoot, "verify-buildbook-package.mjs"));
             var psi = new ProcessStartInfo
             {
-                FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+                FileName = ResolvePowerShell(),
                 Arguments = $"-NoLogo -NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(tempRoot, "buildbook-setup.ps1")}\"",
                 WorkingDirectory = tempRoot,
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden
+                WindowStyle = ProcessWindowStyle.Hidden,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
             };
             using var child = Process.Start(psi) ?? throw new InvalidOperationException("Не удалось запустить мастер Buildbook.");
+            var stdout = child.StandardOutput.ReadToEndAsync();
+            var stderr = child.StandardError.ReadToEndAsync();
             child.WaitForExit();
+            Task.WaitAll(stdout, stderr);
+            if (child.ExitCode != 0)
+            {
+                var details = string.IsNullOrWhiteSpace(stderr.Result) ? stdout.Result : stderr.Result;
+                throw new InvalidOperationException($"Мастер завершился с кодом {child.ExitCode}.\n{details.Trim()}");
+            }
             return child.ExitCode;
         }
         catch (Exception error)
@@ -50,5 +62,13 @@ internal static class Program
             ?? throw new InvalidOperationException("В установщике отсутствует встроенный компонент: " + resourceName);
         using var target = File.Create(destination);
         source.CopyTo(target);
+    }
+
+    private static string ResolvePowerShell()
+    {
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var systemPowerShell = Path.Combine(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (File.Exists(systemPowerShell)) return systemPowerShell;
+        return "powershell.exe";
     }
 }
