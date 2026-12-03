@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $port=43127
-function Test-HostReady{try{$r=Invoke-WebRequest ('http://127.0.0.1:'+ $port +'/') -UseBasicParsing -TimeoutSec 2;return($r.StatusCode -eq 200 -and $r.Content -match '<html')}catch{return $false}}
+function Test-HostReady{try{$r=Invoke-WebRequest ('http://127.0.0.1:'+ $port +'/api/health') -UseBasicParsing -TimeoutSec 2;$body=$r.Content|ConvertFrom-Json;return($r.StatusCode -eq 200 -and $body.ok -eq $true -and $body.service -eq 'buildbook-local-host')}catch{return $false}}
 if(-not(Test-HostReady)){
   $start=Join-Path $root 'scripts\start-buildbook-local-host.ps1'
   if(-not(Test-Path $start)){throw 'Не найден скрипт запуска Buildbook.'}
