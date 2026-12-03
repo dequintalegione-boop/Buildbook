@@ -1,0 +1,50 @@
+name: Build signed installer package
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: '40-character commit SHA to package'
+        required: true
+        type: string
+
+jobs:
+  package:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout requested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 1
+      - name: Prepare package root
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP ('Buildbook-' + '${{ inputs.commit }}')
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          robocopy $env:GITHUB_WORKSPACE $root /E /XD .git node_modules data dist installer\bin installer\obj /XF .env local-host.log | Out-Null
+          if ($LASTEXITCODE -gt 7) { throw "robocopy failed: $LASTEXITCODE" }
+          "PACKAGE_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Sign release manifest
+        shell: pwsh
+        env:
+          BUILDBOOK_RELEASE_PRIVATE_KEY: ${{ secrets.BUILDBOOK_RELEASE_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:BUILDBOOK_RELEASE_PRIVATE_KEY)) { throw 'BUILDBOOK_RELEASE_PRIVATE_KEY secret is not configured.' }
+          $key = Join-Path $env:RUNNER_TEMP 'buildbook-release-private.pem'
+          [IO.File]::WriteAllText($key, $env:BUILDBOOK_RELEASE_PRIVATE_KEY, (New-Object Text.UTF8Encoding($false)))
+          node scripts/create-release-manifest.mjs --root $env:PACKAGE_ROOT --private-key $key --commit '${{ inputs.commit }}'
+          Remove-Item -LiteralPath $key -Force
+      - name: Create signed archive
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP ('Buildbook-' + '${{ inputs.commit }}' + '.zip')
+          Compress-Archive -Path $env:PACKAGE_ROOT -DestinationPath $archive -CompressionLevel Optimal
+          Copy-Item $archive (Join-Path $env:GITHUB_WORKSPACE (Split-Path $archive -Leaf))
+      - name: Upload signed package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Buildbook-signed-${{ inputs.commit }}
+          path: Buildbook-${{ inputs.commit }}.zip

@@ -11,10 +11,10 @@ if (!privateKeyPath || !/^[a-f0-9]{40}$/i.test(commit || '')) throw new Error('U
 const files = [];
 async function walk(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
-    if (['.git', 'node_modules', 'data', 'updates'].includes(entry.name)) continue;
+    if (['.git', 'node_modules', 'data', 'updates', 'dist', 'bin', 'obj'].includes(entry.name)) continue;
     const full = join(directory, entry.name);
     if (entry.isDirectory()) await walk(full);
-    else if (entry.isFile() && !['release-manifest.json', 'release-manifest.sig', 'release-public-key.pem'].includes(entry.name)) files.push(full);
+    else if (entry.isFile() && !['release-manifest.json', 'release-manifest.sig', 'release-public-key.pem', '.env', 'local-host.log'].includes(entry.name)) files.push(full);
   }
 }
 await walk(root);
