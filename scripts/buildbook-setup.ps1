@@ -12,8 +12,12 @@ $functionNewShortcuts = {
   $hostScript=Join-Path $InstallPath 'scripts\launch-buildbook.ps1'
   $target=(Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe')
   $removeScript=Join-Path $InstallPath 'scripts\uninstall-buildbook.ps1'
+  $stopScript=Join-Path $InstallPath 'scripts\stop-buildbook-local-host.ps1'
+  $updateScript=Join-Path $InstallPath 'scripts\install-buildbook.ps1'
   foreach($folder in @($desktop,$start)){$lnk=$shell.CreateShortcut((Join-Path $folder 'Buildbook.lnk'));$lnk.TargetPath=$target;$lnk.Arguments='-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+$hostScript+'"';$lnk.WorkingDirectory=$InstallPath;$lnk.Description='Buildbook';$lnk.Save()}
   $lnk=$shell.CreateShortcut((Join-Path $start 'Удалить Buildbook.lnk'));$lnk.TargetPath=$target;$lnk.Arguments='-NoLogo -NoProfile -ExecutionPolicy Bypass -File "'+$removeScript+'"';$lnk.WorkingDirectory=$InstallPath;$lnk.Description='Удалить Buildbook';$lnk.Save()
+  $lnk=$shell.CreateShortcut((Join-Path $start 'Обновить Buildbook.lnk'));$lnk.TargetPath=$target;$lnk.Arguments='-NoLogo -NoProfile -ExecutionPolicy Bypass -File "'+$updateScript+'" -Mode update -InstallRoot "'+$InstallPath+'"';$lnk.WorkingDirectory=$InstallPath;$lnk.Description='Обновить Buildbook';$lnk.Save()
+  $lnk=$shell.CreateShortcut((Join-Path $start 'Остановить Buildbook.lnk'));$lnk.TargetPath=$target;$lnk.Arguments='-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+$stopScript+'"';$lnk.WorkingDirectory=$InstallPath;$lnk.Description='Остановить Buildbook';$lnk.Save()
 }
 $saved=Join-Path $env:LOCALAPPDATA 'Buildbook\install-path.json'
 $default=''
