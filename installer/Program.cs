@@ -15,6 +15,7 @@ internal static class Program
         {
             Extract("BuildbookSetup.buildbook-setup.ps1", Path.Combine(tempRoot, "buildbook-setup.ps1"));
             Extract("BuildbookSetup.install-buildbook.ps1", Path.Combine(tempRoot, "install-buildbook.ps1"));
+            Extract("BuildbookSetup.verify-buildbook-package.mjs", Path.Combine(tempRoot, "verify-buildbook-package.mjs"));
             var psi = new ProcessStartInfo
             {
                 FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),

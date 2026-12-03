@@ -15,5 +15,6 @@
   <ItemGroup>
     <EmbeddedResource Include="..\scripts\buildbook-setup.ps1" LogicalName="BuildbookSetup.buildbook-setup.ps1" />
     <EmbeddedResource Include="..\scripts\install-buildbook.ps1" LogicalName="BuildbookSetup.install-buildbook.ps1" />
+    <EmbeddedResource Include="..\scripts\verify-buildbook-package.mjs" LogicalName="BuildbookSetup.verify-buildbook-package.mjs" />
   </ItemGroup>
 </Project>
