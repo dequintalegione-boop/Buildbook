@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Buildbook-Setup</AssemblyName>
+    <RootNamespace>BuildbookSetup</RootNamespace>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\scripts\buildbook-setup.ps1" LogicalName="BuildbookSetup.buildbook-setup.ps1" />
+    <EmbeddedResource Include="..\scripts\install-buildbook.ps1" LogicalName="BuildbookSetup.install-buildbook.ps1" />
+  </ItemGroup>
+</Project>

@@ -22,6 +22,7 @@ if ($InstallRoot -eq [System.IO.Path]::GetPathRoot($InstallRoot).TrimEnd('\')) {
 $settingsRoot = Join-Path $env:LOCALAPPDATA 'Buildbook\updates'
 New-Item -ItemType Directory -Path $settingsRoot -Force | Out-Null
 $logPath = Join-Path $settingsRoot 'update.log'
+$statePath = Join-Path $settingsRoot 'update-state.json'
 $lockPath = Join-Path $settingsRoot 'update.lock'
 $lockStream = $null
 $tempRoot = Join-Path $env:TEMP ('Buildbook-update-' + [guid]::NewGuid().ToString('N'))
@@ -44,6 +45,66 @@ if (Test-Path -LiteralPath $envPath -PathType Leaf) {
 function Write-UpdateLog([string]$Message) {
   Add-Content -LiteralPath $logPath -Value ([DateTime]::UtcNow.ToString('o') + ' ' + $Message) -Encoding UTF8
 }
+function Write-AtomicText([string]$Path, [string]$Text) {
+  $temporary = $Path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+  try { [IO.File]::WriteAllText($temporary, $Text, (New-Object Text.UTF8Encoding($false))); Move-Item -LiteralPath $temporary -Destination $Path -Force }
+  finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue } }
+}
+function Write-UpdateState([string]$Status) {
+  Write-AtomicText -Path $statePath -Text (@{ schemaVersion = 1; status = $Status; installRoot = $InstallRoot; backupRoot = $backupRoot; commit = $CommitSha; updatedAt = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json)
+}
+function Get-ProgramManifest([string]$Root) {
+  $files = @()
+  foreach ($item in (Get-ChildItem -LiteralPath $Root -Recurse -File -Force)) {
+    $relative = $item.FullName.Substring($Root.TrimEnd('\').Length + 1).Replace('\', '/')
+    if ($relative -match '^(data|updates|node_modules|\.git)/' -or $relative -in @('.env','local-host.log','buildbook-files.json')) { continue }
+    $files += $relative
+  }
+  return @($files | Sort-Object -Unique)
+}
+function Remove-StaleProgramFiles([string]$SourceRoot) {
+  $manifestPath = Join-Path $InstallRoot 'buildbook-files.json'
+  $old = @()
+  if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+    try { $parsed = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json; $old = @($parsed.files) } catch { throw 'Манифест установленных файлов повреждён; безопасная очистка отменена.' }
+  }
+  $new = Get-ProgramManifest -Root $SourceRoot
+  $newSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase); foreach ($path in $new) { [void]$newSet.Add($path) }
+  $installPrefix = $InstallRoot.TrimEnd('\') + '\'
+  foreach ($path in $old) {
+    if ([string]::IsNullOrWhiteSpace([string]$path) -or $newSet.Contains([string]$path)) { continue }
+    if ([string]$path -match '(^|/)(data|updates|node_modules|\.git)(/|$)' -or [string]$path -in @('.env','local-host.log')) { continue }
+    $target = [IO.Path]::GetFullPath((Join-Path $InstallRoot ([string]$path).Replace('/', '\')))
+    if (-not $target.StartsWith($installPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Манифест содержит путь вне папки установки.' }
+    if (Test-Path -LiteralPath $target -PathType Leaf) { Remove-Item -LiteralPath $target -Force }
+  }
+  return $new
+}
+function Write-ProgramManifest([string[]]$Files) {
+  Write-AtomicText -Path (Join-Path $InstallRoot 'buildbook-files.json') -Text (@{ schemaVersion = 1; application = 'Buildbook'; generatedAt = [DateTime]::UtcNow.ToString('o'); files = @($Files) } | ConvertTo-Json -Depth 3)
+}
+function Recover-InterruptedUpdate {
+  if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) { return }
+  try { $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { throw 'Найден повреждённый журнал обновления; автоматическое восстановление остановлено.' }
+  if ($state.status -in @('installing','swapping') -and $state.backupRoot -and (Test-Path -LiteralPath ([string]$state.backupRoot) -PathType Container)) {
+    Write-UpdateLog 'Обнаружено прерванное обновление. Восстанавливаю последнюю резервную копию.'
+    Stop-BuildbookProcesses
+    Invoke-Robocopy -Source ([string]$state.backupRoot) -Destination $InstallRoot -ExtraArguments @('/MIR','/COPY:DAT','/DCOPY:DAT','/R:2','/W:1','/XD','data','node_modules','updates','.git','/XF','.env','local-host.log','*.tmp')
+    Write-UpdateLog 'Восстановление после прерывания завершено.'
+  }
+  Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
+}
+function Verify-SignedPackage([string]$PackageRoot) {
+  $verifier = Join-Path $PackageRoot 'scripts\verify-buildbook-package.mjs'
+  if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) { throw 'В релизном пакете отсутствует модуль проверки подписи.' }
+  foreach ($required in @('release-manifest.json','release-manifest.sig','release-public-key.pem')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $PackageRoot $required) -PathType Leaf)) { throw 'В релизном пакете отсутствует файл криптографической проверки: ' + $required }
+  }
+  $node = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $node) { throw 'Для проверки подписи пакета требуется Node.js.' }
+  & $node.Source $verifier --root $PackageRoot --manifest (Join-Path $PackageRoot 'release-manifest.json') --signature (Join-Path $PackageRoot 'release-manifest.sig') --public-key (Join-Path $PackageRoot 'release-public-key.pem') | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'Криптографическая проверка релизного пакета не пройдена.' }
+}
 function Invoke-Robocopy([string]$Source, [string]$Destination, [string[]]$ExtraArguments) {
   $arguments = @($Source, $Destination) + $ExtraArguments
   & robocopy.exe @arguments | Out-Null
@@ -60,8 +121,9 @@ function Wait-BuildbookHost([int]$TimeoutSeconds) {
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
   while ((Get-Date) -lt $deadline) {
     try {
-      $response = Invoke-WebRequest -Uri ('http://127.0.0.1:' + $hostPort + '/') -UseBasicParsing -TimeoutSec 2
-      if ($response.StatusCode -eq 200 -and $response.Content.Contains('<html')) { return $true }
+      $response = Invoke-WebRequest -Uri ('http://127.0.0.1:' + $hostPort + '/api/health') -UseBasicParsing -TimeoutSec 2
+      $health = $response.Content | ConvertFrom-Json
+      if ($response.StatusCode -eq 200 -and $health.ok -eq $true -and $health.service -eq 'buildbook-local-host') { return $true }
     } catch { }
     Start-Sleep -Seconds 1
   }
@@ -134,15 +196,18 @@ try {
     $lockStream = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
   } catch { throw 'Другое обновление Buildbook уже выполняется.' }
 
+  Recover-InterruptedUpdate
+
   $markerPath = Join-Path $InstallRoot 'buildbook-install.json'
   if (-not (Test-Path -LiteralPath $markerPath -PathType Leaf)) { throw 'Эта установка не зарегистрирована. Переустановите Buildbook штатным установщиком перед автоматическим обновлением.' }
   $marker = Get-Content -LiteralPath $markerPath -Raw -Encoding UTF8 | ConvertFrom-Json
-  if ($marker.schemaVersion -ne 1 -or $marker.repository -ne 'dequintalegione-boop/Buildbook' -or
+  if ([int]$marker.schemaVersion -notin @(1,2) -or $marker.repository -ne 'dequintalegione-boop/Buildbook' -or
     $marker.branch -ne 'main' -or [string]$marker.commit -notmatch '^[a-fA-F0-9]{40}$') {
     throw 'Файл сведений об установке повреждён. Автоматическое обновление отменено.'
   }
 
   Write-UpdateLog ('Подготовка обновления до ' + $CommitSha + '.')
+  Write-UpdateState 'preparing'
   New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
   $archivePath = Join-Path $tempRoot 'buildbook.zip'
   $archiveUrl = 'https://github.com/dequintalegione-boop/Buildbook/archive/' + $CommitSha + '.zip'
@@ -157,6 +222,7 @@ try {
   foreach ($requiredPath in @('index.html', 'host\run-buildbook-local-host.mjs', 'scripts\start-buildbook-local-host.ps1')) {
     if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot $requiredPath) -PathType Leaf)) { throw ('В архиве отсутствует обязательный файл: ' + $requiredPath) }
   }
+  Verify-SignedPackage -PackageRoot $sourceRoot
   $archiveRootName = Split-Path -Leaf $sourceRoot
   $archiveSha = $archiveRootName.Substring('Buildbook-'.Length)
   if (-not $CommitSha.StartsWith($archiveSha, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -185,10 +251,14 @@ try {
   Write-UpdateLog 'Архив проверен. Создаю резервную копию файлов приложения.'
   Invoke-Robocopy -Source $InstallRoot -Destination $backupRoot -ExtraArguments @('/E', '/COPY:DAT', '/DCOPY:DAT', '/R:2', '/W:1', '/XD', '.git', 'node_modules', 'data', 'updates', '/XF', '.env', 'local-host.log', '*.tmp')
   $backupCreated = $true
+  Write-UpdateState 'ready-to-swap'
 
   Write-UpdateLog 'Устанавливаю подготовленные файлы. .env, data, node_modules и .git исключены из замены.'
   $installStarted = $true
+  Write-UpdateState 'installing'
+  $newProgramFiles = Remove-StaleProgramFiles -SourceRoot $sourceRoot
   Invoke-Robocopy -Source $sourceRoot -Destination $InstallRoot -ExtraArguments @('/MIR', '/COPY:DAT', '/DCOPY:DAT', '/R:2', '/W:1', '/XD', '.git', 'node_modules', 'data', 'updates', '/XF', '.env', 'local-host.log', '*.tmp')
+  Write-ProgramManifest -Files $newProgramFiles
 
   $installedMarker = Get-Content -LiteralPath $markerPath -Raw -Encoding UTF8 | ConvertFrom-Json
   if (([string]$installedMarker.commit).ToLowerInvariant() -ne $CommitSha) { throw 'После установки не удалось подтвердить новую версию Buildbook.' }
@@ -197,6 +267,8 @@ try {
   Start-BuildbookHost
   if (-not (Wait-BuildbookHost -TimeoutSeconds 60)) { throw 'Новая версия не смогла запустить локальный хост за 60 секунд.' }
   Write-UpdateLog ('Обновление успешно завершено: ' + $CommitSha + '. Резервная копия: ' + $backupRoot)
+  Write-UpdateState 'completed'
+  Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
 } catch {
   $failure = $_.Exception.Message
   Write-UpdateLog ('ОШИБКА: ' + $failure)
