@@ -1,4 +1,7 @@
 import { createBuildbookLocalHost } from './buildbook-local-host.mjs';
+import { watchFile, unwatchFile, unlinkSync } from 'node:fs';
+
+const stopRequest = new URL(`../data/host-stop-${process.pid}.request`, import.meta.url);
 
 let host;
 let stopping = false;
@@ -6,6 +9,7 @@ let stopping = false;
 async function stop(signal) {
   if (stopping) return;
   stopping = true;
+  unwatchFile(stopRequest);
   console.info(`Buildbook local host: received ${signal}; shutting down.`);
   try {
     if (host) await host.stop();
@@ -33,6 +37,11 @@ try {
     },
   });
   const address = await host.start();
+  watchFile(stopRequest, { interval: 200, persistent: false }, (current, previous) => {
+    if (!current.nlink || current.mtimeMs === previous.mtimeMs) return;
+    try { unlinkSync(stopRequest); } catch {}
+    void stop('installer');
+  });
   console.info(`Buildbook local web/API host listening on http://${address.address.includes(':') ? '[' + address.address + ']' : address.address}:${address.port}/; Telegram ${host.telegramStatus.enabled ? 'service started' : 'disabled until explicitly enabled'}.`);
 } catch (error) {
   console.error('Buildbook local host failed to start.', error?.message || error);

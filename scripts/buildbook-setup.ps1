@@ -33,6 +33,12 @@ $pathBox=New-Object Windows.Forms.TextBox;$pathBox.Location=New-Object Drawing.P
 $browse=New-Object Windows.Forms.Button;$browse.Text='Обзор…';$browse.Location=New-Object Drawing.Point(482,202);$browse.Size=New-Object Drawing.Size(90,30);$browse.Add_Click({$d=New-Object Windows.Forms.FolderBrowserDialog;$d.Description='Выберите родительскую папку Buildbook';if($d.ShowDialog() -eq 'OK'){$pathBox.Text=$d.SelectedPath}});$form.Controls.Add($browse)
 $launch=New-Object Windows.Forms.CheckBox;$launch.Text='Запустить Buildbook после установки';$launch.Checked=$true;$launch.Location=New-Object Drawing.Point(32,249);$launch.AutoSize=$true;$form.Controls.Add($launch)
 $autoStart=New-Object Windows.Forms.CheckBox;$autoStart.Text='Запускать Buildbook при входе в Windows';$autoStart.Checked=$false;$autoStart.Location=New-Object Drawing.Point(32,273);$autoStart.AutoSize=$true;$form.Controls.Add($autoStart)
+$shortcuts=New-Object Windows.Forms.CheckBox
+$shortcuts.Text='Создать ярлыки Buildbook'
+$shortcuts.Checked=$true
+$shortcuts.Location=New-Object Drawing.Point(32,297)
+$shortcuts.AutoSize=$true
+$form.Controls.Add($shortcuts)
 $status=New-Object Windows.Forms.Label;$status.Text='Готово к запуску';$status.Location=New-Object Drawing.Point(32,322);$status.AutoSize=$true;$form.Controls.Add($status)
 $progress=New-Object Windows.Forms.ProgressBar;$progress.Location=New-Object Drawing.Point(32,345);$progress.Size=New-Object Drawing.Size(540,12);$progress.Minimum=0;$progress.Maximum=100;$progress.Value=0;$form.Controls.Add($progress)
 $openLog=New-Object Windows.Forms.Button;$openLog.Text='Открыть журнал';$openLog.Location=New-Object Drawing.Point(32,365);$openLog.Size=New-Object Drawing.Size(125,32);$openLog.Add_Click({$log=Join-Path $env:LOCALAPPDATA 'Buildbook\logs\install.log';if(Test-Path $log){Start-Process notepad.exe $log}else{[Windows.Forms.MessageBox]::Show('Журнал ещё не создан.','Buildbook')|Out-Null}});$form.Controls.Add($openLog)
@@ -61,8 +67,23 @@ $go=New-Object Windows.Forms.Button;$go.Text='Продолжить';$go.Location
     $go.Enabled=$true;$browse.Enabled=$true;$modeBox.Enabled=$true
     return
   } finally { $cancel.Enabled=$true;$pathBox.Enabled=$true }
-  if($code -eq 0){& $functionNewShortcuts $path;if($autoStart.Checked){$startup=[Environment]::GetFolderPath('Startup');$shell=New-Object -ComObject WScript.Shell;$lnk=$shell.CreateShortcut((Join-Path $startup 'Buildbook.lnk'));$lnk.TargetPath=(Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe');$lnk.Arguments='-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+(Join-Path $path 'scripts\start-buildbook-local-host.ps1')+'"';$lnk.WorkingDirectory=$path;$lnk.Save()};$status.Text='Готово. Buildbook успешно установлен.';[Windows.Forms.MessageBox]::Show('Установка Buildbook завершена.','Buildbook',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information)|Out-Null;$form.Close()}else{$status.Text='Установка завершилась с ошибкой (код '+$code+').';$go.Text='Повторить';$go.Enabled=$true;$browse.Enabled=$true;$modeBox.Enabled=$true}
+  if($code -eq 0){if($shortcuts.Checked){& $functionNewShortcuts $path};if($autoStart.Checked){$startup=[Environment]::GetFolderPath('Startup');$shell=New-Object -ComObject WScript.Shell;$lnk=$shell.CreateShortcut((Join-Path $startup 'Buildbook.lnk'));$lnk.TargetPath=(Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe');$lnk.Arguments='-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+(Join-Path $path 'scripts\start-buildbook-local-host.ps1')+'"';$lnk.WorkingDirectory=$path;$lnk.Save()};$status.Text='Готово. Buildbook успешно установлен.';[Windows.Forms.MessageBox]::Show('Установка Buildbook завершена.','Buildbook',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information)|Out-Null;$form.Close()}else{$status.Text='Установка завершилась с ошибкой (код '+$code+').';$go.Text='Повторить';$go.Enabled=$true;$browse.Enabled=$true;$modeBox.Enabled=$true}
 });$form.Controls.Add($go);$form.AcceptButton=$go;$form.CancelButton=$cancel;$form.AutoScaleMode=[Windows.Forms.AutoScaleMode]::Font;$form.AutoScroll=$true;$form.KeyPreview=$true;$modeBox.TabIndex=0;$pathBox.TabIndex=1;$browse.TabIndex=2;$launch.TabIndex=3;$autoStart.TabIndex=4;$openLog.TabIndex=5;$copyInfo.TabIndex=6;$cancel.TabIndex=7;$go.TabIndex=8
 $timer=New-Object Windows.Forms.Timer;$timer.Interval=300;$timer.Add_Tick({$log=Join-Path $env:LOCALAPPDATA 'Buildbook\logs\install.log';if(Test-Path $log){$last=Get-Content $log -Tail 1 -ErrorAction SilentlyContinue;if($last){$status.Text=$last -replace '^\[[^]]+\]\s*\w+\s*','';if($status.Text -match 'Провер|систем'){ $progress.Value=10 }elseif($status.Text -match 'скач|архив'){ $progress.Value=30 }elseif($status.Text -match 'копи|резерв'){ $progress.Value=50 }elseif($status.Text -match 'установ|файл'){ $progress.Value=70 }elseif($status.Text -match 'запуск|хост'){ $progress.Value=90 }elseif($status.Text -match 'заверш'){ $progress.Value=100 }}}});$timer.Start()
 $form.Add_FormClosing({if(-not $cancel.Enabled){$_.Cancel=$true}})
-[void]$form.ShowDialog()
+$closeRequest = $null
+$closeTimer = New-Object Windows.Forms.Timer
+try {
+  if ($env:BUILDBOOK_SETUP_CLOSE_EVENT) {
+    $closeRequest = [Threading.EventWaitHandle]::OpenExisting($env:BUILDBOOK_SETUP_CLOSE_EVENT)
+    $closeTimer.Interval = 200
+    $closeTimer.Add_Tick({
+      if ($closeRequest.WaitOne(0) -and $cancel.Enabled) { $form.Close() }
+    })
+    $closeTimer.Start()
+  }
+  [void]$form.ShowDialog()
+} finally {
+  $closeTimer.Dispose()
+  if ($closeRequest) { $closeRequest.Dispose() }
+}

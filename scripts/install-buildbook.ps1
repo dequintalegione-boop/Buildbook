@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 $Code=@{Ok=0;General=1;Host=2;Download=3;Dependencies=4;Cancelled=5;Locked=6;Rollback=7;Package=8;Disk=9;Restore=10}
-$settingsDir=Join-Path $env:LOCALAPPDATA 'Buildbook'; $settingsPath=Join-Path $settingsDir 'install-path.json'; $logDir=Join-Path $settingsDir 'logs'; $logPath=Join-Path $logDir 'install.log'; $lockPath=Join-Path $settingsDir 'installer.lock'; $tempRoot=Join-Path $env:TEMP ('Buildbook-installer-'+[guid]::NewGuid().ToString('N')); $repo='dequintalegione-boop/Buildbook'; $releaseTag='v2.35.2'; $port=43127; $lockStream=$null; $backupRoot=$null; $changed=$false
+$settingsDir=Join-Path $env:LOCALAPPDATA 'Buildbook'; $settingsPath=Join-Path $settingsDir 'install-path.json'; $logDir=Join-Path $settingsDir 'logs'; $logPath=Join-Path $logDir 'install.log'; $lockPath=Join-Path $settingsDir 'installer.lock'; $tempRoot=Join-Path $env:TEMP ('Buildbook-installer-'+[guid]::NewGuid().ToString('N')); $repo='dequintalegione-boop/Buildbook'; $releaseTag='v2.35.3'; $port=43127; $lockStream=$null; $backupRoot=$null; $changed=$false
  $progressPath=Join-Path $settingsDir 'install-progress.json'
 function Set-Progress([int]$p,[string]$s){try{AtomicWrite $progressPath (@{progress=$p;stage=$s;updatedAt=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json)}catch{} }
 function Log([string]$m,[string]$l='INFO'){try{New-Item $logDir -ItemType Directory -Force|Out-Null;Add-Content $logPath ('[{0}] {1} {2}' -f (Get-Date).ToString('s'),$l,$m) -Encoding UTF8}catch{}}
@@ -15,15 +15,53 @@ function Ensure-Node{if(Test-NodeBase){return $true};try{Add-Type -AssemblyName 
 function Test-Node{if(Test-NodeBase){return $true};return Ensure-Node}
 function Download([string]$u,[string]$o){for($i=1;$i -le 3;$i++){try{Invoke-WebRequest $u -OutFile $o -UseBasicParsing -TimeoutSec 180 -Headers @{'User-Agent'='Buildbook-Installer'};if((Get-Item $o).Length -gt 1024){return};throw 'Пустой ответ'}catch{Log ('Скачивание, попытка '+$i+': '+$_.Exception.Message) 'WARN';if($i -lt 3){Start-Sleep (2*$i)}}};Fail $Code.Download 'Не удалось скачать актуальную версию Buildbook.'}
 function Get-Package([string]$r){New-Item $r -ItemType Directory -Force|Out-Null;$z=Join-Path $r 'Buildbook-signed.zip';Download ('https://github.com/'+$repo+'/releases/download/'+$releaseTag+'/Buildbook-signed.zip') $z;try{Expand-Archive -LiteralPath $z -DestinationPath $r}catch{Fail $Code.Package 'Подписанный архив Buildbook повреждён.'};$d=Get-ChildItem $r -Directory|Where-Object Name -like 'Buildbook-*'|Select-Object -First 1;if(-not $d -or -not(Test-Path (Join-Path $d.FullName 'index.html')) -or -not(Test-Path (Join-Path $d.FullName 'host\run-buildbook-local-host.mjs'))){Fail $Code.Package 'В подписанном архиве отсутствуют обязательные файлы.'};$verifier=Join-Path $PSScriptRoot 'verify-buildbook-package.mjs';foreach($required in @('release-manifest.json','release-manifest.sig','release-public-key.pem')){if(-not(Test-Path (Join-Path $d.FullName $required) -PathType Leaf)){Fail $Code.Package ('В пакете отсутствует файл подписи: '+$required)}};$manifest=Get-Content -LiteralPath (Join-Path $d.FullName 'release-manifest.json') -Raw -Encoding UTF8|ConvertFrom-Json;$sha=[string]$manifest.commit;if($sha -notmatch '^[a-fA-F0-9]{40}$'){Fail $Code.Package 'Подписанный манифест содержит некорректную версию.'};$node=Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue|Select-Object -First 1;if(-not $node){Fail $Code.Dependencies 'Для проверки подписи нужен Node.js.'};& $node.Source $verifier --root $d.FullName --manifest (Join-Path $d.FullName 'release-manifest.json') --signature (Join-Path $d.FullName 'release-manifest.sig') --public-key (Join-Path $d.FullName 'release-public-key.pem')|Out-Null;if($LASTEXITCODE -ne 0){Fail $Code.Package 'Криптографическая проверка пакета не пройдена.'};@{Root=$d.FullName;Sha=$sha}}
-function Stop-Host([string]$r){$n=[IO.Path]::GetFullPath($r).TrimEnd([char]92);$f=$false;Get-Process node -ErrorAction SilentlyContinue|ForEach-Object{try{$w=Get-CimInstance Win32_Process -Filter ('ProcessId = '+$_.Id);if($w.CommandLine -and $w.CommandLine.Contains('host\run-buildbook-local-host.mjs') -and $w.CommandLine.IndexOf($n,[StringComparison]::OrdinalIgnoreCase) -ge 0){Stop-Process $_.Id -Force;$f=$true}}catch{}};if($f){Start-Sleep 2};$f}
+function Stop-Host([string]$root) {
+  $root = [IO.Path]::GetFullPath($root).TrimEnd([char]92)
+  $entry = [regex]::Escape((Join-Path $root 'host\run-buildbook-local-host.mjs'))
+  $config = [regex]::Escape((Join-Path $root '.env'))
+  $relativeEntry = '(?:\.\\)?host[\\/]run-buildbook-local-host\.mjs'
+  foreach ($process in @(Get-Process node -ErrorAction SilentlyContinue)) {
+    if ($process.SessionId -ne (Get-Process -Id $PID).SessionId) { continue }
+    try {
+      # Open a handle before reading the command line so a reused PID cannot
+      # turn this into a request to stop an unrelated process.
+      $null = $process.Handle
+      $command = (Get-CimInstance Win32_Process -Filter ('ProcessId = ' + $process.Id)).CommandLine
+    } catch { continue }
+    if ($process.HasExited) { continue }
+    if ($command -notmatch "(?:^|\s)`"?$entry`"?(?=\s|$)" -and
+        ($command -notmatch "--env-file=`"?$config`"?(?=\s|$)" -or
+         $command -notmatch "(?:^|\s)`"?$relativeEntry`"?(?=\s|$)")) { continue }
+
+    Log 'Завершаем сеансы локального Buildbook перед установкой.'
+    $request = Join-Path $root ('data\host-stop-' + $process.Id + '.request')
+    try {
+      New-Item -ItemType Directory -Path (Split-Path -Parent $request) -Force | Out-Null
+      [IO.File]::WriteAllText($request, '')
+      if (-not $process.WaitForExit(8000)) {
+        Log 'Локальный хост не завершился штатно. Останавливаем его процесс.' 'WARN'
+        if (-not $process.HasExited) { $process.Kill() }
+        if (-not $process.WaitForExit(5000)) { throw 'Не удалось остановить локальный хост Buildbook.' }
+      }
+    } finally {
+      Remove-Item -LiteralPath $request -Force -ErrorAction SilentlyContinue
+      $process.Dispose()
+    }
+  }
+}
 function Copy-App([string]$s,[string]$d){New-Item $d -ItemType Directory -Force|Out-Null;& robocopy.exe $s $d /E /XJ /COPY:DAT /DCOPY:DAT /R:2 /W:1 /XD '.git' 'node_modules' 'data' 'updates' /XF '.env' 'local-host.log' '*.tmp'|Out-Null;if($LASTEXITCODE -gt 7){throw('Копирование завершилось с кодом robocopy '+$LASTEXITCODE)}}
 function Start-Host([string]$r){
   $s = Join-Path $r 'scripts\start-buildbook-local-host.ps1'
   if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { throw 'Не найден скрипт запуска локального хоста.' }
+  $configuredPort = if (Test-Path -LiteralPath (Join-Path $r '.env')) { Get-BuildbookPort $r } else { 43127 }
+  $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+  if ($listeners | Where-Object { $_.Port -eq $configuredPort -and $_.Address.ToString() -in @('127.0.0.1','0.0.0.0','::') }) {
+    throw "Порт $configuredPort уже занят. Закройте приложение, которое использует этот порт, и повторите запуск."
+  }
   $powershell = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
   $launcher = Start-Process -FilePath $powershell -ArgumentList ('-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $s + '"') -WorkingDirectory $r -WindowStyle Hidden -PassThru
   for ($i = 0; $i -lt 45; $i++) {
-    if ($launcher.HasExited) { throw ('Скрипт запуска хоста завершился с кодом ' + $launcher.ExitCode + '. См. data\local-host.log.') }
+    if ($launcher.HasExited) { throw ('Скрипт запуска хоста завершился с кодом ' + $launcher.ExitCode + '. Журнал: ' + (Join-Path $r 'data\local-host.log')) }
     if (Test-BuildbookReady $r) {
       $script:port = Get-BuildbookPort $r
       return $true

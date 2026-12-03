@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
+using System.Security.Cryptography;
 
 namespace BuildbookSetup;
 
@@ -12,6 +13,20 @@ internal static class Program
         var tempRoot = Path.Combine(Path.GetTempPath(), "Buildbook-Setup-" + Guid.NewGuid().ToString("N"));
         try
         {
+            var profile = Environment.GetEnvironmentVariable("LOCALAPPDATA")
+                ?? throw new InvalidOperationException("Не найдена папка локальных данных Windows.");
+            var scope = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                Path.GetFullPath(profile).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant())));
+            var eventName = @"Local\Buildbook.Setup.Close." + scope;
+            using var closeRequest = new EventWaitHandle(false, EventResetMode.AutoReset, eventName);
+            using var wizard = new Mutex(false, @"Local\Buildbook.Setup.Wizard." + scope);
+            if (!WaitForWizard(wizard, TimeSpan.Zero))
+            {
+                closeRequest.Set();
+                if (!WaitForWizard(wizard, TimeSpan.FromSeconds(4)))
+                    throw new InvalidOperationException("Предыдущий мастер ещё занят. Дождитесь завершения установки и повторите запуск.");
+            }
+            closeRequest.Reset();
             Directory.CreateDirectory(tempRoot);
             Extract("BuildbookSetup.buildbook-setup.ps1", Path.Combine(tempRoot, "buildbook-setup.ps1"));
             Extract("BuildbookSetup.install-buildbook.ps1", Path.Combine(tempRoot, "install-buildbook.ps1"));
@@ -29,6 +44,7 @@ internal static class Program
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8
             };
+            psi.Environment["BUILDBOOK_SETUP_CLOSE_EVENT"] = eventName;
             using var child = Process.Start(psi) ?? throw new InvalidOperationException("Не удалось запустить мастер Buildbook.");
             var stdout = child.StandardOutput.ReadToEndAsync();
             var stderr = child.StandardError.ReadToEndAsync();
@@ -54,6 +70,12 @@ internal static class Program
         {
             try { Directory.Delete(tempRoot, true); } catch { }
         }
+    }
+
+    private static bool WaitForWizard(Mutex wizard, TimeSpan timeout)
+    {
+        try { return wizard.WaitOne(timeout); }
+        catch (AbandonedMutexException) { return true; }
     }
 
     private static void Extract(string resourceName, string destination)

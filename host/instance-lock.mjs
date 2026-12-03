@@ -9,18 +9,20 @@ function processIsAlive(pid) {
     return true;
   } catch (error) {
     if (error?.code === 'ESRCH') return false;
-    // On Windows, process.kill(pid, 0) may report EPERM even for an already
-    // exited process (notably after a forced installer rollback). Confirm the
-    // PID with tasklist before treating the lock as live. If the OS query is
-    // unavailable, fail closed as before.
+    // On Windows an absent PID can produce EPERM. Enumerate processes via
+    // .NET, which does not depend on the WMI service used by tasklist.
     if (process.platform === 'win32' && error?.code === 'EPERM') {
       try {
-        const output = execFileSync('tasklist.exe', ['/FI', `PID eq ${pid}`, '/NH'], {
+        if (!Number.isSafeInteger(pid) || pid <= 0 || !process.env.SystemRoot) return true;
+        const powershell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+        const output = execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command',
+          `if ([Diagnostics.Process]::GetProcesses().Id -contains ${pid}) { 'present' } else { 'absent' }`], {
           windowsHide: true,
           encoding: 'utf8',
+          timeout: 5000,
           stdio: ['ignore', 'pipe', 'ignore'],
         });
-        return new RegExp(`\\b${pid}\\b`).test(output);
+        return output.trim() !== 'absent';
       } catch {
         return true;
       }

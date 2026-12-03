@@ -13,16 +13,19 @@ Set-Location $root
 Write-HostLog 'Запуск локального хоста.'
 
 $nodeCommand = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $nodeCommand) {
-  foreach ($candidate in @((Join-Path $env:ProgramFiles 'nodejs\node.exe'), (Join-Path ${env:ProgramFiles(x86)} 'nodejs\node.exe'), (Join-Path $env:LOCALAPPDATA 'Programs\nodejs\node.exe'))) {
-    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $nodeCommand = Get-Item -LiteralPath $candidate; break }
+if ($nodeCommand) { $nodePath = $nodeCommand.Source }
+else {
+  foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, (Join-Path $env:LOCALAPPDATA 'Programs'))) {
+    if (-not $base) { continue }
+    $candidate = Join-Path $base 'nodejs\node.exe'
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $nodePath = $candidate; break }
   }
 }
-if (-not $nodeCommand) {
+if (-not $nodePath) {
   throw 'Node.js 22 LTS или новее не найден. Установите Node.js 22 LTS и перезапустите Buildbook.'
 }
 
-$nodeVersion = & $nodeCommand.Source -p "process.versions.node"
+$nodeVersion = & $nodePath -p "process.versions.node"
 $nodeExitCode = $LASTEXITCODE
 if ($nodeExitCode -ne 0 -or $nodeVersion -notmatch '^v?(\d+)\.') {
   throw 'Не удалось определить версию Node.js. Проверьте установку Node.js и PATH.'
@@ -52,7 +55,7 @@ $existingEnv = Get-Content -LiteralPath $envFile -Raw
 $tokenMatch = [regex]::Match($existingEnv, '(?m)^BUILDBOOK_LOCAL_API_TOKEN=(.*)$')
 $existingToken = if ($tokenMatch.Success) { $tokenMatch.Groups[1].Value.Trim() } else { '' }
 if ($existingToken -match '^REPLACE_' -or $existingToken.Length -lt 32 -or $existingToken.Length -gt 4096) {
-  $generatedToken = & $nodeCommand.Source -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+  $generatedToken = & $nodePath -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
   if (-not $generatedToken -or $generatedToken.Length -lt 32) {
     throw 'Не удалось автоматически создать секрет локального API.'
   }
@@ -93,7 +96,14 @@ if ((Test-Path $logFile) -and (Get-Item $logFile).Length -gt 5MB) {
   Move-Item $logFile $previousLog -Force
 }
 
-& $nodeCommand.Source --env-file="$envFile" .\host\run-buildbook-local-host.mjs 2>&1 | Tee-Object -FilePath $logFile -Append
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+# In Windows PowerShell, Tee-Object appends UTF-16 to the UTF-8 launcher log.
+$ErrorActionPreference = 'Continue'
+& $nodePath --env-file="$envFile" (Join-Path $root 'host\run-buildbook-local-host.mjs') 2>&1 |
+  ForEach-Object {
+    Add-Content -LiteralPath $logFile -Value ([string]$_) -Encoding UTF8 -ErrorAction Stop
+    Write-Host ([string]$_)
+  }
 $exitCode = $LASTEXITCODE
 exit $exitCode
 } catch {
