@@ -4,3 +4,7 @@
 data/
 *.api-lock
 *.telegram-lock
+# .NET build output
+installer/bin/
+installer/obj/
+dist/

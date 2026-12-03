@@ -1,2 +1,0 @@
-C:\Users\Roman\Documents\ChatGPT\Buildbook\dist\installer\Buildbook-Setup.pdb
-C:\Users\Roman\Documents\ChatGPT\Buildbook\dist\installer\Buildbook-Setup.exe
