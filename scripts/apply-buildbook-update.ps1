@@ -121,7 +121,10 @@ function Wait-BuildbookHost([int]$TimeoutSeconds) {
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
   while ((Get-Date) -lt $deadline) {
     try {
-      $response = Invoke-WebRequest -Uri ('http://127.0.0.1:' + $hostPort + '/api/health') -UseBasicParsing -TimeoutSec 2
+      $envText = Get-Content -LiteralPath (Join-Path $installRoot '.env') -Raw -ErrorAction Stop
+      $tokenMatch = [regex]::Match($envText, '(?m)^BUILDBOOK_LOCAL_API_TOKEN=(.+)$')
+      if (-not $tokenMatch.Success) { throw 'В .env отсутствует секрет локального API.' }
+      $response = Invoke-WebRequest -Uri ('http://127.0.0.1:' + $hostPort + '/api/health') -Headers @{ Authorization = 'Bearer ' + $tokenMatch.Groups[1].Value.Trim() } -UseBasicParsing -TimeoutSec 2
       $health = $response.Content | ConvertFrom-Json
       if ($response.StatusCode -eq 200 -and $health.ok -eq $true -and $health.service -eq 'buildbook-local-host') { return $true }
     } catch { }
