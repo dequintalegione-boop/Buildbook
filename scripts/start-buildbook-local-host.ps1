@@ -1,10 +1,25 @@
 ﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+$logDir = Join-Path $root 'data'
+$logFile = Join-Path $logDir 'local-host.log'
+New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+function Write-HostLog([string]$message, [string]$level = 'INFO') {
+  $line = ('[{0}] {1} {2}' -f (Get-Date).ToString('s'), $level, $message)
+  Add-Content -LiteralPath $logFile -Value $line -Encoding UTF8
+  Write-Host $line
+}
+try {
 Set-Location $root
+Write-HostLog 'Запуск локального хоста.'
 
-$nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$nodeCommand = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $nodeCommand) {
-  throw 'Node.js 22 LTS или новее не найден. Установите Node.js 22 LTS и убедитесь, что команда node доступна в PATH.'
+  foreach ($candidate in @((Join-Path $env:ProgramFiles 'nodejs\node.exe'), (Join-Path ${env:ProgramFiles(x86)} 'nodejs\node.exe'), (Join-Path $env:LOCALAPPDATA 'Programs\nodejs\node.exe'))) {
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $nodeCommand = Get-Item -LiteralPath $candidate; break }
+  }
+}
+if (-not $nodeCommand) {
+  throw 'Node.js 22 LTS или новее не найден. Установите Node.js 22 LTS и перезапустите Buildbook.'
 }
 
 $nodeVersion = & $nodeCommand.Source -p "process.versions.node"
@@ -72,9 +87,6 @@ Write-Host 'При открытии Buildbook через локальный хо
 Write-Host 'Токен Telegram и ваш user ID позже вводятся в мастере внутри приложения.'
 Write-Host 'Запускаю локальный хост...'
 
-$logDir = Join-Path $root 'data'
-New-Item -ItemType Directory -Path $logDir -Force | Out-Null
-$logFile = Join-Path $logDir 'local-host.log'
 if ((Test-Path $logFile) -and (Get-Item $logFile).Length -gt 5MB) {
   $previousLog = "$logFile.1"
   if (Test-Path $previousLog) { Remove-Item $previousLog -Force }
@@ -84,3 +96,8 @@ if ((Test-Path $logFile) -and (Get-Item $logFile).Length -gt 5MB) {
 & $nodeCommand.Source --env-file="$envFile" .\host\run-buildbook-local-host.mjs 2>&1 | Tee-Object -FilePath $logFile -Append
 $exitCode = $LASTEXITCODE
 exit $exitCode
+} catch {
+  $message = $_.Exception.Message
+  try { Write-HostLog $message 'ERROR' } catch { Write-Error $message }
+  exit 1
+}

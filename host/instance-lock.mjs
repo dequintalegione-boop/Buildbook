@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync, lstatSync, renameSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { dirname, resolve, join } from 'node:path';
 
 function processIsAlive(pid) {
@@ -7,9 +8,23 @@ function processIsAlive(pid) {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    // EPERM means the process exists but cannot be inspected by this user.
-    // Only ESRCH is proof that the recorded PID is not currently running.
     if (error?.code === 'ESRCH') return false;
+    // On Windows, process.kill(pid, 0) may report EPERM even for an already
+    // exited process (notably after a forced installer rollback). Confirm the
+    // PID with tasklist before treating the lock as live. If the OS query is
+    // unavailable, fail closed as before.
+    if (process.platform === 'win32' && error?.code === 'EPERM') {
+      try {
+        const output = execFileSync('tasklist.exe', ['/FI', `PID eq ${pid}`, '/NH'], {
+          windowsHide: true,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        });
+        return new RegExp(`\\b${pid}\\b`).test(output);
+      } catch {
+        return true;
+      }
+    }
     return true;
   }
 }
