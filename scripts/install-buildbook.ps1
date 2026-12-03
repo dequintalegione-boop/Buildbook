@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 $Code=@{Ok=0;General=1;Host=2;Download=3;Dependencies=4;Cancelled=5;Locked=6;Rollback=7;Package=8;Disk=9;Restore=10}
-$settingsDir=Join-Path $env:LOCALAPPDATA 'Buildbook'; $settingsPath=Join-Path $settingsDir 'install-path.json'; $logDir=Join-Path $settingsDir 'logs'; $logPath=Join-Path $logDir 'install.log'; $lockPath=Join-Path $settingsDir 'installer.lock'; $tempRoot=Join-Path $env:TEMP ('Buildbook-installer-'+[guid]::NewGuid().ToString('N')); $repo='dequintalegione-boop/Buildbook'; $releaseTag='v2.35.3'; $port=43127; $lockStream=$null; $backupRoot=$null; $changed=$false
+$settingsDir=Join-Path $env:LOCALAPPDATA 'Buildbook'; $settingsPath=Join-Path $settingsDir 'install-path.json'; $logDir=Join-Path $settingsDir 'logs'; $logPath=Join-Path $logDir 'install.log'; $lockPath=Join-Path $settingsDir 'installer.lock'; $tempRoot=Join-Path $env:TEMP ('Buildbook-installer-'+[guid]::NewGuid().ToString('N')); $repo='dequintalegione-boop/Buildbook'; $releaseTag='v2.35.4'; $port=43127; $lockStream=$null; $backupRoot=$null; $changed=$false
  $progressPath=Join-Path $settingsDir 'install-progress.json'
 function Set-Progress([int]$p,[string]$s){try{AtomicWrite $progressPath (@{progress=$p;stage=$s;updatedAt=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json)}catch{} }
 function Log([string]$m,[string]$l='INFO'){try{New-Item $logDir -ItemType Directory -Force|Out-Null;Add-Content $logPath ('[{0}] {1} {2}' -f (Get-Date).ToString('s'),$l,$m) -Encoding UTF8}catch{}}
@@ -53,17 +53,44 @@ function Copy-App([string]$s,[string]$d){New-Item $d -ItemType Directory -Force|
 function Start-Host([string]$r){
   $s = Join-Path $r 'scripts\start-buildbook-local-host.ps1'
   if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { throw 'Не найден скрипт запуска локального хоста.' }
-  $configuredPort = if (Test-Path -LiteralPath (Join-Path $r '.env')) { Get-BuildbookPort $r } else { 43127 }
+  $config = Join-Path $r '.env'
+  $configuredPort = if (Test-Path -LiteralPath $config) { Get-BuildbookPort $r } else { 43127 }
+  $selectedPort = $configuredPort
   $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
   if ($listeners | Where-Object { $_.Port -eq $configuredPort -and $_.Address.ToString() -in @('127.0.0.1','0.0.0.0','::') }) {
-    throw "Порт $configuredPort уже занят. Закройте приложение, которое использует этот порт, и повторите запуск."
+    $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    try {
+      $probe.Start()
+      $selectedPort = ([Net.IPEndPoint]$probe.LocalEndpoint).Port
+    } finally { $probe.Stop() }
+    Log "Порт $configuredPort занят. Buildbook запускается на свободном порту $selectedPort." 'WARN'
   }
-  $powershell = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
-  $launcher = Start-Process -FilePath $powershell -ArgumentList ('-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $s + '"') -WorkingDirectory $r -WindowStyle Hidden -PassThru
+  $startInfo = New-Object Diagnostics.ProcessStartInfo
+  $startInfo.FileName = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+  $startInfo.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $s + '"'
+  $startInfo.WorkingDirectory = $r
+  $startInfo.UseShellExecute = $false
+  $startInfo.CreateNoWindow = $true
+  $startInfo.EnvironmentVariables['BUILDBOOK_LOCAL_API_PORT'] = [string]$selectedPort
+  $launcher = [Diagnostics.Process]::Start($startInfo)
   for ($i = 0; $i -lt 45; $i++) {
     if ($launcher.HasExited) { throw ('Скрипт запуска хоста завершился с кодом ' + $launcher.ExitCode + '. Журнал: ' + (Join-Path $r 'data\local-host.log')) }
-    if (Test-BuildbookReady $r) {
-      $script:port = Get-BuildbookPort $r
+    if (Test-BuildbookReady $r $selectedPort) {
+      if ($selectedPort -ne $configuredPort) {
+        $text = [IO.File]::ReadAllText($config)
+        $setting = "BUILDBOOK_LOCAL_API_PORT=$selectedPort"
+        $pattern = '(?m)^[ \t]*BUILDBOOK_LOCAL_API_PORT[ \t]*=[^\r\n]*'
+        if ($text -match $pattern) { $text = $text -replace $pattern, $setting }
+        else { $text = $text.TrimEnd() + "`r`n$setting`r`n" }
+        $pending = $config + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+        try {
+          New-Item -ItemType File -Path $pending | Out-Null
+          Set-Acl -LiteralPath $pending -AclObject (Get-Acl -LiteralPath $config)
+          [IO.File]::WriteAllText($pending, $text, [Text.UTF8Encoding]::new($false))
+          [IO.File]::Replace($pending, $config, [NullString]::Value)
+        } finally { Remove-Item -LiteralPath $pending -Force -ErrorAction SilentlyContinue }
+      }
+      $script:port = $selectedPort
       return $true
     }
     Start-Sleep -Seconds 1

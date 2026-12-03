@@ -9,13 +9,14 @@
   return 43127
 }
 
-function Test-BuildbookReady([string]$Root) {
+function Test-BuildbookReady([string]$Root, [int]$Port = 0) {
   $client = $null
   try {
     $config = Get-Content -LiteralPath (Join-Path $Root '.env') -Raw -Encoding UTF8
     $token = [regex]::Match($config, '(?m)^\s*BUILDBOOK_LOCAL_API_TOKEN\s*=\s*([^\r\n#]+)').Groups[1].Value.Trim().Trim('"', "'")
     if ($token.Length -lt 32) { return $false }
-    $origin = 'http://127.0.0.1:' + (Get-BuildbookPort $Root)
+    if ($Port -eq 0) { $Port = Get-BuildbookPort $Root }
+    $origin = 'http://127.0.0.1:' + $Port
     Add-Type -AssemblyName System.Net.Http
     $handler = New-Object Net.Http.HttpClientHandler
     $handler.UseProxy = $false
