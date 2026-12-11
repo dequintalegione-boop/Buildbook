@@ -356,6 +356,108 @@ html.transaction-screen,body.transaction-screen{overflow-x:hidden;overflow-y:hid
 @media(max-width:760px){
  html.transaction-screen,body.transaction-screen{height:auto;overflow-x:hidden;overflow-y:auto!important}
 }
+/* Nexora Halo — scoped to the opt-in theme. */
+:root[data-t="nexora"] {
+ --bg:#050807;--s:#0e1311;--s2:#151c18;--t:#f2f5f4;--m:#8f9a96;--b:#ffffff16;
+ --a:#3ddc97;--ac:#05150e;--ok:#3ddc97;--bad:#ff776d;--w:#ffd60a;
+ --nx-soft:#3ddc9721;--nx-glow:#3ddc9761;--nx-border:#ffffff26;
+ --nx-card:linear-gradient(160deg,#ffffff0d,#ffffff03 55%),#0a0f0d9e;
+ --nx-panel:linear-gradient(180deg,#ffffff0e,#ffffff03 40%),#090d0bdb;
+ --nx-card-shadow:inset 0 1px 0 #ffffff0d,0 18px 50px #0005;
+ --nx-panel-shadow:inset 0 1px 0 #ffffff0f,0 30px 80px #0008,0 0 90px #3ddc970a;
+ --nx-font:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+ --nx-ease:cubic-bezier(.25,.1,.25,1);--nx-expo:cubic-bezier(.16,1,.3,1);
+ --nx-spring:cubic-bezier(.34,1.3,.64,1);--nx-drawer:cubic-bezier(.32,.72,0,1);
+ color-scheme:dark;
+}
+[data-t="nexora"] body{font-family:var(--nx-font);letter-spacing:-.011em;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01","tnum";isolation:isolate}
+[data-t="nexora"] :is(h1,h2,h3,.lg){font-family:var(--nx-font)}
+[data-t="nexora"] h1{font-size:clamp(26px,3vw,40px);font-weight:620;letter-spacing:-.045em;line-height:1.15}
+[data-t="nexora"] h2{font-weight:620}
+[data-t="nexora"] ::selection{background:var(--nx-soft);color:white}
+[data-t="nexora"] :focus-visible{outline:2px solid var(--a);outline-offset:3px}
+[data-t="nexora"] :is(nav,.md,.nav-other-list,.tx-action-menu){
+ background:var(--nx-panel);border:1px solid var(--b);box-shadow:var(--nx-panel-shadow);
+ backdrop-filter:blur(36px) saturate(170%);border-radius:26px;
+}
+[data-t="nexora"] nav{gap:4px;padding:12px;scrollbar-width:thin}
+[data-t="nexora"] nav button{position:relative;border-radius:12px;color:var(--m);font-weight:500;box-sizing:border-box}
+[data-t="nexora"] nav button:hover{background:#ffffff0d;color:var(--t)}
+[data-t="nexora"] nav button.on{background:#ffffff11;color:var(--t);box-shadow:inset 0 0 0 1px #ffffff12,0 0 30px -12px var(--nx-glow)}
+[data-t="nexora"] nav button.on::after{content:"";position:absolute;inset:23% auto 23% 2px;width:3px;border-radius:9px;background:var(--a);box-shadow:0 0 14px var(--nx-glow);pointer-events:none}
+[data-t="nexora"] nav .lg{letter-spacing:-.04em;padding-block:6px 12px}
+[data-t="nexora"] :is(.qd,.kp,.tw,.cal,.ft,.rpt-chart,.rpt-scroll,.settings-page,.tg-dashboard>section,.kit-line,.sell-item,.cat-group) {
+ background:var(--nx-card);border:1px solid var(--b);border-radius:22px;box-shadow:var(--nx-card-shadow);
+}
+[data-t="nexora"] :is(.qd,.kp,.tg-dashboard>section,.settings-page,.rpt-chart):hover{border-color:var(--nx-border)}
+[data-t="nexora"] :is(.qd,.kp,.tg-dashboard>section):hover{
+ background:radial-gradient(420px circle at var(--nx-x,50%) var(--nx-y,0%),#3ddc971c,transparent 60%),var(--nx-card);
+}
+[data-t="nexora"] .kp b{font-weight:550;letter-spacing:-.045em}
+[data-t="nexora"] .kp:first-child{border-inline-start:1px solid var(--b)}
+[data-t="nexora"] .kp:first-child b{color:var(--a)}
+[data-t="nexora"] :is(.btn,input,select,textarea){border-radius:14px}
+[data-t="nexora"] .btn{background:#ffffff08;border-color:var(--b);font-weight:550}
+[data-t="nexora"] .btn:not(:disabled):hover{background:#ffffff12;border-color:var(--nx-border)}
+[data-t="nexora"] .btn.p{background:var(--a);border-color:transparent;border-radius:999px;color:var(--ac);box-shadow:0 0 24px -8px var(--nx-glow);font-weight:650}
+[data-t="nexora"] .btn.p:not(:disabled):hover{background:#6ee7b7;box-shadow:0 0 28px -5px var(--nx-glow)}
+[data-t="nexora"] .btn:disabled{opacity:.52;cursor:not-allowed}
+[data-t="nexora"] :is(input,textarea,select){background-color:#0f1612eb;border-color:var(--nx-border);accent-color:var(--a)}
+[data-t="nexora"] select option{background:#101713;color:var(--t)}
+[data-t="nexora"] :is(.seg,.settings-tabs,.rpt-tabs){border-radius:999px;background:#ffffff08}
+[data-t="nexora"] :is(.seg,.settings-tabs,.rpt-tabs) .btn{border-radius:999px}
+[data-t="nexora"] :is(.seg,.settings-tabs,.rpt-tabs) .btn:is(.p,.on){background:var(--nx-soft);color:var(--a);border-color:#3ddc9747;box-shadow:none}
+[data-t="nexora"] th{background:#141c17}
+[data-t="nexora"] tbody tr:hover td{background-color:#ffffff07}
+[data-t="nexora"] .ov{background:#0009;backdrop-filter:blur(8px);z-index:30}
+[data-t="nexora"] .md{color:var(--t)}
+[data-t="nexora"] .ts{background:#101c16;color:var(--t);border:1px solid var(--nx-border);box-shadow:var(--nx-panel-shadow);z-index:40}
+[data-t="nexora"] body::before,[data-t="nexora"] body::after{
+ content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%;
+}
+[data-t="nexora"] body::before{
+ width:62vmax;height:62vmax;left:-18vmax;top:-30vmax;
+ background:radial-gradient(circle,#3ddc9733,transparent 66%);
+}
+[data-t="nexora"] body::after{
+ width:54vmax;height:54vmax;right:-22vmax;bottom:-28vmax;
+ background:radial-gradient(circle,#3ddc9721,transparent 68%);
+}
+@media(min-width:761px){
+ [data-t="nexora"] nav{inset:12px auto 12px 12px;width:calc(var(--nx-rail,216px) - 24px);height:auto;max-height:none}
+ [data-t="nexora"] body.nav-collapsed nav{width:calc(var(--nx-compact-rail,72px) - 16px);left:8px;padding:6px}
+ [data-t="nexora"] body:not(.nav-collapsed) nav>.lg{order:-1;padding:8px 12px 4px}
+}
+@media(min-width:1101px){
+ [data-t="nexora"] body:not(.nav-collapsed){--nx-rail:284px;grid-template-columns:var(--nx-rail) minmax(0,1fr)}
+}
+@media(min-width:761px) and (max-width:1100px){
+ [data-t="nexora"] body{--nx-rail:190px;--nx-compact-rail:64px}
+}
+@media(max-width:760px){
+ [data-t="nexora"] body nav,[data-t="nexora"] body.nav-collapsed nav{
+  inset:auto 8px max(8px,env(safe-area-inset-bottom)) 8px;width:auto;height:auto;
+  justify-content:flex-start;gap:4px;padding:6px;max-width:none;
+ }
+ [data-t="nexora"] nav button{flex:0 0 auto;white-space:nowrap}
+ [data-t="nexora"] nav button.on::after{inset:auto 25% 1px;width:auto;height:2px}
+}
+@keyframes nx-drift-a{to{transform:translate(9vmax,6vmax) scale(1.15)}}
+@keyframes nx-drift-b{to{transform:translate(-8vmax,-7vmax) scale(.95)}}
+@keyframes nx-scale{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ [data-t="nexora"] body::before{animation:nx-drift-a 26s ease-in-out infinite alternate}
+ [data-t="nexora"] body::after{animation:nx-drift-b 32s ease-in-out infinite alternate}
+ [data-t="nexora"] nav{transition:width .56s var(--nx-drawer)}
+ [data-t="nexora"] :is(.btn,nav button,input,select,textarea,.qd,.kp){
+  transition:background-color .25s var(--nx-ease),color .25s var(--nx-ease),border-color .4s var(--nx-ease),box-shadow .4s var(--nx-ease),transform .3s var(--nx-spring);
+ }
+ [data-t="nexora"] :is(.btn:not(:disabled),nav button):active{transform:scale(.97)}
+ [data-t="nexora"] .dash-widget:not([draggable="true"]):hover{transform:translateY(-2px)}
+ [data-t="nexora"] .md{animation:nx-scale .45s var(--nx-expo) both}
+ [data-t="nexora"] .settings-tab-panel:not([hidden]){animation:nx-scale .28s var(--nx-expo) both}
+ [data-t="nexora"] .nav-other-folder.open .nav-other-list{animation:nx-scale .28s var(--nx-expo) both}
+}
 </style></head><body>
 <nav><button type="button" data-a="navcollapse" class="nav-toggle" title="Свернуть или развернуть меню" data-short="☰">Свернуть меню</button><div class="lg">Build<span>book</span></div><button data-a="nav" data-id="home" data-short="С" title="Сводка">Сводка</button><button data-a="nav" data-id="dash" data-short="Д" title="Дашборд">Дашборд</button><button data-a="nav" data-id="planning" data-short="Пл" title="Планирование">Планирование</button><button data-a="nav" data-id="calendar" data-short="К" title="Календарь">Календарь</button><button data-a="nav" data-id="stock" data-short="С" title="Склад">Склад</button><button data-a="nav" data-id="builds" data-short="Сб" title="Сборки">Сборки</button><button data-a="nav" data-id="tx" data-short="₽" title="Транзакции">Транзакции</button><button data-a="nav" data-id="assets" data-short="ДИ" title="Долги и инвестиции">Долги и инвестиции</button><button data-a="nav" data-id="reports" data-short="О" title="Отчёты">Отчёты</button><button data-a="nav" data-id="tasks" data-short="З" title="Задачи">Задачи</button><button data-a="nav" data-id="trash" data-short="К" title="Корзина">Корзина</button><button data-a="nav" data-id="log" data-short="Ж" title="Журнал">Журнал</button><button data-a="nav" data-id="telegram" data-short="TG" title="Telegram">Telegram</button><button data-a="nav" data-id="set" data-short="Н" title="Настройки">Настройки</button><div id="nav-other-folder" class="nav-other-folder" data-nav-other-drop hidden><button type="button" data-a="other-toggle" data-short="•••" title="Дополнительные вкладки" aria-expanded="false">Прочее <span aria-hidden="true">▾</span></button><div id="nav-other-list" class="nav-other-list" aria-label="Дополнительные вкладки"></div><div class="nav-other-drop-label">Перетащите сюда ненужные вкладки</div></div></nav>
 <main id="m"></main>
@@ -1149,6 +1251,14 @@ function legionParticleTick(time){
 function ensureLegionParticles(){const active=S.set.theme==='legion'&&(S.set.legionTheme||{}).particles!==false;if(!active){if(legionParticleCanvas)legionParticleCanvas.hidden=true;legionParticleLastFrame=0;if(legionParticleFrame){cancelAnimationFrame(legionParticleFrame);legionParticleFrame=0}return}if(!document.body){addEventListener('DOMContentLoaded',ensureLegionParticles,{once:true});return}if(!legionParticleCanvas){legionParticleCanvas=document.createElement('canvas');legionParticleCanvas.id='legion-particles';document.body.append(legionParticleCanvas);addEventListener('resize',legionParticleResize,{passive:true})}legionParticleCanvas.hidden=false;if(!legionParticleList.length)legionParticleResize();if(legionParticleCtx&&!legionParticleFrame)legionParticleFrame=requestAnimationFrame(legionParticleTick)}
 const applyLegionVars=()=>{const v=S.set.legionTheme||{},root=document.documentElement;if(S.set.theme==='legion'){root.dataset.legionParticles=v.particles===false?'off':'on';root.style.setProperty('--a',v.accent||'#79f1d0');root.style.setProperty('--s',v.surface||'#0b1210');root.style.setProperty('--bg',v.background||'#050806');root.style.setProperty('--b',v.border||'#1d3931');root.style.setProperty('--t',v.text||'#e8fff7');root.style.setProperty('--radius',(Math.max(8,Math.min(24,+v.radius||14)))+'px');root.style.setProperty('--legion-glow',(Math.max(0,Math.min(36,Number(v.glow??18))))+'px');root.style.setProperty('--legion-blur',(Math.max(0,Math.min(30,Number(v.blur??16))))+'px');root.style.setProperty('--legion-particle-opacity',(Math.max(0,Math.min(60,Number(v.particleOpacity??19)))/100).toFixed(2));root.style.setProperty('--legion-particle-speed',Math.max(8,Math.min(60,+v.particleSpeed||26))+'s');root.style.setProperty('--legion-particle-size',(Math.max(60,Math.min(180,+v.particleSize||100))/100).toFixed(2));root.style.setProperty('--legion-cursor-opacity',(Math.max(0,Math.min(100,Number(v.cursorGlow??72)))/100).toFixed(2));root.style.setProperty('--legion-cursor-size',Math.max(120,Math.min(420,+v.cursorSize||280))+'px')}else{delete root.dataset.legionParticles;['--a','--s','--bg','--b','--t','--radius','--legion-glow','--legion-blur','--legion-particle-opacity','--legion-particle-speed','--legion-particle-size','--legion-cursor-opacity','--legion-cursor-size'].forEach(k=>root.style.removeProperty(k))}};
 const theme=()=>{document.documentElement.dataset.t=resolveTheme(S.set.theme,!!(systemThemeQuery&&systemThemeQuery.matches));applyLegionVars();ensureLegionParticles()};
+document.addEventListener('pointermove',event=>{
+ if(document.documentElement.dataset.t!=='nexora'||event.pointerType==='touch')return;
+ const card=event.target.closest?.('.qd,.kp,.tg-dashboard>section');
+ if(!card)return;
+ const bounds=card.getBoundingClientRect();
+ card.style.setProperty('--nx-x',(event.clientX-bounds.left)+'px');
+ card.style.setProperty('--nx-y',(event.clientY-bounds.top)+'px');
+},{passive:true});
 let legionPointerFrame=0,legionPointerX=0,legionPointerY=0;document.addEventListener('pointermove',e=>{if(S.set.theme!=='legion')return;legionPointerX=e.clientX;legionPointerY=e.clientY;if(legionPointerFrame)return;legionPointerFrame=requestAnimationFrame(()=>{legionPointerFrame=0;document.documentElement.style.setProperty('--mouse-x',legionPointerX+'px');document.documentElement.style.setProperty('--mouse-y',legionPointerY+'px')})},{passive:true});
 document.addEventListener('click',e=>{const button=e.target.closest('[data-legion-reset]');if(!button)return;S.set.legionTheme={accent:'#79f1d0',surface:'#0b1210',background:'#050806',radius:14,border:'#1d3931',text:'#e8fff7',glow:18,blur:16,particles:true};save.skip=1;save();theme();render();toast('Дополнительная тема сброшена')});
 if(systemThemeQuery){const onSystemThemeChange=()=>{if(S.set.theme==='auto')theme()};if(typeof systemThemeQuery.addEventListener==='function')systemThemeQuery.addEventListener('change',onSystemThemeChange);else if(typeof systemThemeQuery.addListener==='function')systemThemeQuery.addListener(onSystemThemeChange)}
@@ -4932,7 +5042,12 @@ window.addEventListener('resize',syncTransactionOverflow);
 function enhanceSettings(host){
  if(!host||host.dataset.tabsReady)return;
  host.dataset.tabsReady='1';
- const themeSelect=host.querySelector('select[data-f="theme"]');if(themeSelect&&!themeSelect.querySelector('option[value="legion"]'))themeSelect.insertAdjacentHTML('beforeend','<option value="legion">Дополнительная</option>');if(themeSelect)themeSelect.value=S.set.theme;
+ const themeSelect=host.querySelector('select[data-f="theme"]');
+ if(themeSelect){
+  if(!themeSelect.querySelector('option[value="legion"]'))themeSelect.add(new Option('Дополнительная','legion'));
+  if(!themeSelect.querySelector('option[value="nexora"]'))themeSelect.add(new Option('Nexora','nexora'));
+  themeSelect.value=S.set.theme;
+ }
  const tabs=[['general','Общее'],['appearance','Оформление'],['data','Данные'],['catalogs','Справочники'],['updates','Обновления']];
  const bar=document.createElement('div');bar.className='settings-tabs';bar.innerHTML=tabs.map(([id,label])=>'<button class="btn" type="button" data-settings-tab="'+id+'">'+label+'</button>').join('');host.prepend(bar);
  const panels={general:[],appearance:[],data:[],catalogs:[],updates:[]};
@@ -4954,6 +5069,7 @@ function enhanceSettings(host){
  if(editor&&!editor.querySelector('[data-legion-reset]')){const v=S.set.legionTheme||{};editor.insertAdjacentHTML('beforeend','<label class="setting-toggle"><span>Падающие фоновые точки</span><span class="toggle-switch"><input type="checkbox" data-f="legion.particles" '+(v.particles!==false?'checked':'')+'><i aria-hidden="true"></i></span></label><label>Прозрачность точек<input type="range" min="0" max="60" step="1" data-f="legion.particleOpacity" value="'+esc(v.particleOpacity??19)+'"></label><label>Размер точек<input type="range" min="60" max="180" step="1" data-f="legion.particleSize" value="'+esc(v.particleSize||100)+'"></label><label>Скорость падения точек<input type="range" min="8" max="60" step="1" data-f="legion.particleSpeed" value="'+esc(v.particleSpeed||26)+'"></label><label>Размер подсветки курсора<input type="range" min="120" max="420" step="1" data-f="legion.cursorSize" value="'+esc(v.cursorSize||280)+'"></label><label>Яркость подсветки курсора<input type="range" min="0" max="100" step="1" data-f="legion.cursorGlow" value="'+esc(v.cursorGlow??72)+'"></label><button class="btn" type="button" data-legion-reset>Сбросить по умолчанию</button>')}
  const active=tabs.some(([id])=>id===S.set.settingsTab)?S.set.settingsTab:'general';host.querySelectorAll('[data-settings-tab]').forEach(btn=>{btn.classList.toggle('on',btn.dataset.settingsTab===active);btn.onclick=()=>{S.set.settingsTab=btn.dataset.settingsTab;save.skip=1;save();host.querySelectorAll('[data-settings-tab]').forEach(x=>x.classList.toggle('on',x===btn));host.querySelectorAll('[data-settings-panel]').forEach(x=>x.hidden=x.dataset.settingsPanel!==btn.dataset.settingsTab)}});host.querySelectorAll('[data-settings-panel]').forEach(x=>x.hidden=x.dataset.settingsPanel!==active);
 }
+let lastRenderedAppearance='';
 function render(){
  if(APP_LOCKED){renderLegacyUnlockScreen();return}
  const mainNav=document.querySelector('nav');if(mainNav)mainNav.hidden=!!APP_FATAL_ERROR;
@@ -4977,6 +5093,14 @@ function render(){
  document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('on',b.dataset.id==V.tab);if(b.dataset.id==='assets'){b.hidden=!S.set.debtsInvestments;b.style.display=b.hidden?'none':''}});
  document.body.classList.toggle('nav-collapsed',!!S.set.navCollapsed);
  applyLayoutEditing();
+ const appearance=document.documentElement.dataset.t+'|'+V.tab;
+ if(appearance!==lastRenderedAppearance&&document.documentElement.dataset.t==='nexora'&&matchMedia('(prefers-reduced-motion: no-preference)').matches){
+  [...$('#m').children].slice(0,8).forEach((section,index)=>section.animate?.(
+   [{opacity:0,translate:'0 14px'},{opacity:1,translate:'0 0'}],
+   {duration:600,delay:Math.min(index,4)*55,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'}
+  ));
+ }
+ lastRenderedAppearance=appearance;
  if(V.tab==='set')refreshStorageInfo()
 }
 const find=(a,id)=>S[a].find(x=>x.id==id);
