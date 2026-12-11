@@ -1,10 +1,9 @@
-/* Buildbook service worker — buildbook-81
+/* Buildbook service worker.
  * Network-first shell. Injects telegram-overrides.js only at the REAL document
  * end (never into the first </body> that appears inside JS print templates).
  */
-// Bump this whenever the app shell changes.  Without a new cache key an
-// already-installed PWA can keep serving an old button handler indefinitely.
-const C = 'buildbook-81';
+// Updated by scripts/build-standalone.mjs from the published shell contents.
+const C = 'buildbook-web-d8e031a7bb8cdc52';
 const PRECACHE = [
   './',
   './index.html',
@@ -23,16 +22,20 @@ const OVERRIDES_TAG = '<script src="client/telegram-overrides.js"></script>';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(C).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
+    caches.open(C).then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' }))))
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => /^buildbook-\d+$/.test(key) && key !== C).map((key) => caches.delete(key)))
+      Promise.all(keys.filter((key) => /^buildbook-(?:\d+|web-[a-f0-9]{16})$/.test(key) && key !== C).map((key) => caches.delete(key)))
     ).then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
 });
 
 function isHtmlShell(request, url) {
@@ -92,7 +95,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isHtmlShell(event.request, url) || url.pathname.endsWith('/sw.js')) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-cache' })
         .then(async (response) => {
           if (!response || !response.ok) throw new Error('network');
           const finalResponse = isHtmlShell(event.request, url)

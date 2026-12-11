@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, relative, isAbsolute } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const htmlPath = resolve(root, 'index.html');
@@ -61,3 +62,23 @@ if (/<script\b[^>]*\bsrc\s*=/i.test(standalone)) {
 
 await writeFile(outputPath, standalone, 'utf8');
 console.log(`Built ${outputPath} with ${matches.length} bundled scripts (${Buffer.byteLength(standalone, 'utf8')} bytes).`);
+
+// Give the deployed service worker a new revision whenever its cached web files change.
+const workerPath = resolve(root, 'sw.js');
+const worker = (await readFile(workerPath, 'utf8')).replace(/\r\n/g, '\n');
+const cacheKey = /^const C = 'buildbook-[^']+';$/m;
+const cacheList = worker.match(/const PRECACHE = \[([\s\S]+?)\];/)?.[1];
+if (!cacheKey.test(worker) || !cacheList) throw new Error('Cannot read the service worker cache configuration.');
+const paths = [...cacheList.matchAll(/'\.\/([^']*)'/g)].map((entry) => entry[1] || 'index.html');
+const hash = createHash('sha256').update(worker.replace(cacheKey, "const C = 'buildbook-web';"));
+for (const path of new Set(paths)) {
+  const contents = await readFile(resolve(root, path));
+  hash.update(`\0${path}\0`);
+  hash.update(/\.(?:html|css|m?js|svg|webmanifest)$/.test(path)
+    ? contents.toString('utf8').replace(/\r\n/g, '\n')
+    : contents);
+}
+const revision = hash.digest('hex').slice(0, 16);
+const stamped = worker.replace(cacheKey, `const C = 'buildbook-web-${revision}';`);
+if (worker !== stamped) await writeFile(workerPath, stamped, 'utf8');
+console.log(`Web revision: ${revision}`);

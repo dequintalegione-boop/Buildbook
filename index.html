@@ -458,9 +458,16 @@ html.transaction-screen,body.transaction-screen{overflow-x:hidden;overflow-y:hid
  [data-t="nexora"] .settings-tab-panel:not([hidden]){animation:nx-scale .28s var(--nx-expo) both}
  [data-t="nexora"] .nav-other-folder.open .nav-other-list{animation:nx-scale .28s var(--nx-expo) both}
 }
+.web-update[hidden]{display:none}
+.web-update{position:fixed;inset:max(8px,env(safe-area-inset-top)) auto auto 50%;transform:translateX(-50%);z-index:25;display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;width:max-content;max-width:calc(100% - 24px);padding:8px 10px 8px 14px;color:var(--t);background:var(--s);border:1px solid var(--b);border-radius:14px;box-shadow:0 12px 28px #0005}
+.web-update .btn{white-space:nowrap}
 </style></head><body>
 <nav><button type="button" data-a="navcollapse" class="nav-toggle" title="Свернуть или развернуть меню" data-short="☰">Свернуть меню</button><div class="lg">Build<span>book</span></div><button data-a="nav" data-id="home" data-short="С" title="Сводка">Сводка</button><button data-a="nav" data-id="dash" data-short="Д" title="Дашборд">Дашборд</button><button data-a="nav" data-id="planning" data-short="Пл" title="Планирование">Планирование</button><button data-a="nav" data-id="calendar" data-short="К" title="Календарь">Календарь</button><button data-a="nav" data-id="stock" data-short="С" title="Склад">Склад</button><button data-a="nav" data-id="builds" data-short="Сб" title="Сборки">Сборки</button><button data-a="nav" data-id="tx" data-short="₽" title="Транзакции">Транзакции</button><button data-a="nav" data-id="assets" data-short="ДИ" title="Долги и инвестиции">Долги и инвестиции</button><button data-a="nav" data-id="reports" data-short="О" title="Отчёты">Отчёты</button><button data-a="nav" data-id="tasks" data-short="З" title="Задачи">Задачи</button><button data-a="nav" data-id="trash" data-short="К" title="Корзина">Корзина</button><button data-a="nav" data-id="log" data-short="Ж" title="Журнал">Журнал</button><button data-a="nav" data-id="telegram" data-short="TG" title="Telegram">Telegram</button><button data-a="nav" data-id="set" data-short="Н" title="Настройки">Настройки</button><div id="nav-other-folder" class="nav-other-folder" data-nav-other-drop hidden><button type="button" data-a="other-toggle" data-short="•••" title="Дополнительные вкладки" aria-expanded="false">Прочее <span aria-hidden="true">▾</span></button><div id="nav-other-list" class="nav-other-list" aria-label="Дополнительные вкладки"></div><div class="nav-other-drop-label">Перетащите сюда ненужные вкладки</div></div></nav>
 <main id="m"></main>
+<aside class="web-update" id="web-update" aria-label="Обновление Buildbook" hidden>
+ <span role="status">Доступна новая версия Buildbook</span>
+ <button class="btn p" type="button">Обновить приложение</button>
+</aside>
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./repository.js"></script>
 <script src="./client/profile-export.js"></script>
@@ -5532,7 +5539,68 @@ document.addEventListener('dragend',()=>{draggedLayoutNode=null;document.querySe
 document.addEventListener('change',e=>{const k=e.target.dataset.f;if(k==='autoBackupInterval'){S.set.autoBackupInterval=['daily','weekly','monthly'].includes(e.target.value)?e.target.value:'daily';save.skip=1;save();render();return}if(e.target.matches('[data-n]')){S.notes=e.target.value;save.skip=1;save()}});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;V.tab=='set'&&render()});
 addEventListener('appinstalled',()=>{dip=null;toast('Buildbook установлено как приложение.');if(V.tab==='set')render()});
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+function watchWebUpdates(){
+ if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
+ const worker=navigator.serviceWorker,banner=$('#web-update'),button=banner.querySelector('button'),status=banner.querySelector('[role=status]');
+ let registration,installing,controller=worker.controller,checkedAt=0,applying=false,requested=false,reloadAvailable=false,timer;
+ const show=()=>{banner.hidden=!(reloadAvailable||(worker.controller&&registration?.waiting))};
+ const check=()=>{
+  if(!registration||document.hidden||!navigator.onLine||Date.now()-checkedAt<30000)return;
+  checkedAt=Date.now();
+  registration.update().catch(()=>{});
+ };
+ const watchInstallation=()=>{
+  installing?.removeEventListener('statechange',show);
+  installing=registration.installing;
+  installing?.addEventListener('statechange',show);
+  show();
+ };
+ const setBusy=busy=>{applying=busy;button.disabled=busy;button.textContent=busy?'Обновляем…':'Обновить приложение'};
+ const prepareReload=async()=>{
+  if(document.querySelector('.ov'))throw new Error('Сначала завершите редактирование в открытом окне.');
+  if(!await APP_READY)throw new Error('Дождитесь загрузки профиля перед обновлением.');
+  await flushSave();
+  if(storageDirty)throw new Error('Сохраните изменения или скачайте резервную копию перед обновлением.');
+ };
+ const reload=async()=>{
+  try{await prepareReload();location.reload()}
+  catch(error){setBusy(false);status.textContent=error.message}
+ };
+ worker.addEventListener('controllerchange',()=>{
+  const previous=controller;
+  controller=worker.controller;
+  if(previous&&controller&&previous!==controller){
+   reloadAvailable=true;show();
+   clearTimeout(timer);
+   if(requested){requested=false;void reload()}
+  }
+ });
+ button.addEventListener('click',async()=>{
+  if(applying)return;
+  setBusy(true);
+  status.textContent='Доступна новая версия Buildbook';
+  try{
+   await prepareReload();
+   if(reloadAvailable){location.reload();return}
+   const waiting=registration?.waiting;
+   if(!waiting)throw new Error('Новая версия ещё загружается. Попробуйте снова.');
+   requested=true;
+   waiting.postMessage({type:'SKIP_WAITING'});
+   timer=setTimeout(()=>{
+    requested=false;setBusy(false);status.textContent='Обновление не применилось. Попробуйте снова.';show();
+   },15000);
+  }catch(error){setBusy(false);status.textContent=error.message||'Не удалось обновить приложение.'}
+ });
+ worker.register('./sw.js',{updateViaCache:'none'}).then(result=>{
+  registration=result;
+  registration.addEventListener('updatefound',watchInstallation);
+  watchInstallation();check();
+  document.addEventListener('visibilitychange',check);
+  window.addEventListener('online',check);
+  window.addEventListener('focus',check);
+  window.setInterval(check,60000);
+ }).catch(error=>console.warn('Buildbook: офлайн-режим недоступен.',error));
+}
 async function initializeCanonicalStorage(){
  if(STORAGE_MODE!=='canonical')return;
  if(TEST_MODE||location.protocol!=='http:')throw new Error('Канонический профиль доступен только в обычном браузере через локальный HTTP-хост. Автономная сборка продолжает использовать IndexedDB.');
@@ -5637,6 +5705,7 @@ APP_READY=(async()=>{
   return false;
  }
 })();
+watchWebUpdates();
 addEventListener('pagehide',()=>{flushSave().catch(reportStorageError)});
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='hidden'){flushSave().catch(reportStorageError);return}

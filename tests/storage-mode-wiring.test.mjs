@@ -54,10 +54,10 @@ test('closing the session is blocked while canonical profile is active', () => {
 });
 
 test('service worker precaches the canonical runtime dependency chain and rotates its cache', () => {
-  assert.match(serviceWorker, /const C = 'buildbook-\d+'/);
+  assert.match(serviceWorker, /const C = 'buildbook-web-[a-f0-9]{16}'/);
   assert.match(serviceWorker, /\.\/client\/canonical-profile-runtime\.mjs/);
   assert.match(serviceWorker, /\.\/host\/profile-repository-adapter\.mjs/);
-  assert.match(serviceWorker, /keys\.filter\(\(key\) => \/\^buildbook-\\d\+\$\/\.test\(key\) && key !== C\)/);
+  assert.ok(serviceWorker.includes(String.raw`keys.filter((key) => /^buildbook-(?:\d+|web-[a-f0-9]{16})$/.test(key) && key !== C)`));
 });
 
 test('canonical revision conflicts lock the UI and preserve a backup path', () => {
@@ -214,7 +214,7 @@ test('update controls renew an expired local-host session and install updates wi
   assert.ok(updater.includes('sawHostStop'));
   assert.ok(updater.includes('/api/health?update_probe='));
   assert.ok(updater.includes('caches.keys'));
-  assert.match(serviceWorker, /const C = 'buildbook-\d+'/);
+  assert.match(serviceWorker, /const C = 'buildbook-web-[a-f0-9]{16}'/);
   const apiBypass = serviceWorker.indexOf("if (url.pathname.startsWith('/api/'))");
   const fetchHandler = serviceWorker.indexOf("self.addEventListener('fetch'");
   const cacheHandler = serviceWorker.indexOf('caches.open(C).then((cache)', fetchHandler);
