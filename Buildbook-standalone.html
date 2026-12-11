@@ -195,7 +195,6 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
  @keyframes legion-shimmer{0%,35%{transform:translateX(-70%)}70%,100%{transform:translateX(70%)}}
 }
 .tk.task-priority-0 span{font-size:17px;font-weight:700;line-height:1.35}.tk.task-priority-1 span,.tk.task-priority-2 span{font-size:15px;font-weight:600;line-height:1.4}.tk.task-priority-3 span{font-size:14px;font-weight:500;line-height:1.4}.tk.task-priority-4 span{font-size:13px;font-weight:400;line-height:1.4}.tk.task-priority span small{font-size:11px!important;font-weight:400!important;line-height:1.3}
-.stock-build-row{cursor:pointer}.stock-build-row:hover td{background:color-mix(in srgb,var(--a) 7%,var(--s))}
 .journal-details{margin-top:7px}.journal-details summary{color:var(--a);cursor:pointer;font-size:12px;font-weight:600}.journal-details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;margin:8px 0 2px;padding:10px;border:1px solid var(--b);border-radius:8px;background:var(--bg);font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
 .build-detail-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.build-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.build-detail-grid .kp{min-width:0}.build-detail-photos{display:flex;flex-wrap:wrap;gap:9px}.build-detail-photos img{width:120px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--b)}
 @media(max-width:560px){.build-detail-grid{grid-template-columns:1fr}.build-detail-toolbar{align-items:flex-start;flex-direction:column}}
@@ -1176,7 +1175,9 @@ function normalizeStock(){
  (S.builds||[]).forEach(build=>(build.lines||[]).forEach(line=>{line.problem=!!line.problem}));
 }
 const live=x=>x.lines.reduce((n,l)=>{const b=S.batches.find(b=>b.id==l.batchId);return n+(b?b.price*l.qty:0)},0),cost=x=>x.status==ST[3]&&x.cost!=null?x.cost:live(x);
-const sale=b=>{const linked=S.tx.find(t=>t.buildId===b.id&&t.kind==='i');if(linked&&Number.isFinite(Number(linked.amount)))return Math.max(0,Number(linked.amount));const price=Number(b.price);if(b.status===ST[3])return Number.isFinite(price)?Math.max(0,price):0;return Math.max(0,Number.isFinite(price)&&price>0?price:Number(b.planned)||0)},profit=b=>sale(b)-cost(b),txCashDelta=t=>t.kind==='i'||t.kind==='loan_in'||t.kind==='loan_repayment_in'||t.kind==='investment_in'?+t.amount:t.kind==='e'||t.kind==='loan_out'||t.kind==='loan_repayment_out'||t.kind==='investment_out'?-+t.amount:0,bal=a=>a.open+S.tx.reduce((n,t)=>n+(t.acc==a.id?txCashDelta(t):0)+(t.kind=='transfer'&&t.toAcc==a.id?+t.amount:0)-(t.kind=='transfer'&&t.fromAcc==a.id?+t.amount:0),0);
+const moneyCents=value=>Math.round(Number(value||0)*100);
+const buildDepositCents=id=>S.tx.reduce((total,t)=>total+(t.buildDeposit&&t.buildId===id?moneyCents(t.amount):0),0);
+const sale=b=>{const linked=S.tx.find(t=>t.buildId===b.id&&t.kind==='i'&&!t.buildDeposit);if(linked&&Number.isFinite(Number(linked.amount)))return Math.max(0,(moneyCents(linked.amount)+buildDepositCents(b.id))/100);const price=Number(b.price);if(b.status===ST[3])return Number.isFinite(price)?Math.max(0,price):0;return Math.max(0,Number.isFinite(price)&&price>0?price:Number(b.planned)||0)},profit=b=>sale(b)-cost(b),txCashDelta=t=>t.kind==='i'||t.kind==='loan_in'||t.kind==='loan_repayment_in'||t.kind==='investment_in'?+t.amount:t.kind==='e'||t.kind==='loan_out'||t.kind==='loan_repayment_out'||t.kind==='investment_out'?-+t.amount:0,bal=a=>a.open+S.tx.reduce((n,t)=>n+(t.acc==a.id?txCashDelta(t):0)+(t.kind=='transfer'&&t.toAcc==a.id?+t.amount:0)-(t.kind=='transfer'&&t.fromAcc==a.id?+t.amount:0),0);
 const txAccountDelta=(t,accountId)=>{
  if(!t)return 0;
  const amount=Number(t.amount);if(!Number.isFinite(amount))return 0;
@@ -1223,6 +1224,59 @@ function pform(id){const o=id&&S.batches.find(b=>b.id==id);modal(o?'Партия
 if(o){const minQty=writtenOff(o)+usedGood(o)+problemMarked(o);if(q<minQty){alert('Нельзя уменьшить количество ниже занятого, проблемного и списанного остатка ('+minQty+' шт.).');return false}const t=o.txId&&S.tx.find(t=>t.id==o.txId),next=t&&{...t,date:d.date,amount:p*q,cat:d.type,qty:q,desc:'Закупка: '+d.desc};if(next){const check=checkTransactionBalance(next,t);if(!check.ok){alert(check.error);return false}}Object.assign(o,{type:d.type,date:d.date,desc:d.desc,price:p,qty:q,supplier:d.supplier,link:d.link,note:d.note});if(t)Object.assign(t,next)}
 else{const b={id:uid(),type:d.type,date:d.date,desc:d.desc,price:p,qty:q,supplier:d.supplier,link:d.link,note:d.note,problemQty:0,problemReason:'',writtenOffQty:0};if(!d.nx){const t={id:uid(),kind:'e',date:d.date,amount:p*q,desc:'Закупка: '+d.desc,cat:d.type,grp:S.stockGroup,qty:q,acc:d.acc,note:'',batchId:b.id};const check=checkTransactionBalance(t);if(!check.ok){alert(check.error);return false}S.tx.push(t);b.txId=t.id}S.batches.push(b)}save();render()})}
 
+const missingOrderQty=b=>(b.orderPending||[]).reduce((n,l)=>n+l.requiredQty,0)+
+ (b.lines||[]).reduce((n,l)=>n+Math.max(0,(l.requiredQty||l.qty)-(find('batches',l.batchId)?l.qty:0)),0);
+const buildPaymentSummary=b=>{
+ const total=moneyCents(b.status===ST[3]?b.price:b.planned||b.price),paid=buildDepositCents(b.id);
+ return 'Цена '+R(total/100)+' · Предоплата '+R(paid/100)+' · Осталось '+R(b.status===ST[3]?0:Math.max(0,total-paid)/100);
+};
+const buildDepositButton=b=>b.status!==ST[3]?'<button type="button" class="btn" data-a="build-deposit" data-id="'+esc(b.id)+'">Внести предоплату</button>':'';
+function orderPartsSummary(b){
+ if(!b.order)return '';
+ const rows=[...(b.lines||[]),...(b.orderPending||[])].map(line=>{
+  const batch=line.batchId&&find('batches',line.batchId),required=line.requiredQty||line.qty,allocated=batch?line.qty:0;
+  return '<tr><td>'+esc(line.requested||batch?.desc||'')+'</td><td>'+esc(batch?.desc||'—')+'</td><td>'+allocated+' из '+required+'</td><td>'+(required>allocated?'Не хватает '+(required-allocated)+' шт.':'В комплекте')+'</td></tr>';
+ });
+ return '<h3>Комплектация заказа</h3>'+table(['Нужно','Выбрано со склада','Количество','Готовность'],rows,'Состав заказа пока не указан.');
+}
+function buildDepositForm(id,txId){
+ const build=find('builds',id),original=txId&&find('tx',txId);
+ if(!build||build.status===ST[3]){toast('Предоплата доступна для непроданного ПК.');return}
+ modal(original?'Изменить предоплату':'Внести предоплату за ПК №'+build.num,
+  '<p>'+buildPaymentSummary(build)+'</p>'+
+  fld('buyer','Покупатель','text',build.buyer,'required')+
+  fld('total','Согласованная цена ПК, ₽','number',build.planned||build.price||'','required min=0.01 step=0.01')+
+  fld('deposit','Сумма платежа, ₽','number',original?.amount??'','required min=0.01 step=0.01')+
+  fld('date','Дата поступления','date',original?.date||today(),'required')+
+  fld('acc','Касса','select','',accOpt(original?.acc)),form=>{
+   const current=find('builds',id),payment=txId&&find('tx',txId);
+   if(!current||current.status===ST[3]||(txId&&!payment))return showModalError(form,'Сборка или платёж изменились. Откройте карточку заново.');
+   const error=saveBuildDeposit(current,fd(form),payment);
+   if(error)return showModalError(form,error);
+   save();render();
+  });
+}
+function saveBuildDeposit(build,data,original){
+ const amount=moneyCents(data.deposit),total=moneyCents(data.total),paid=buildDepositCents(build.id)-moneyCents(original?.amount);
+ const buyer=String(data.buyer||'').trim();
+ if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(total)||!buyer||!data.date||!S.accounts.some(a=>a.id===data.acc))return 'Укажите покупателя, цену, положительную сумму, дату и кассу.';
+ if(amount+paid>total)return 'Сумма предоплат превышает согласованную цену ПК.';
+ const payment={id:original?.id||uid(),kind:'i',amount:amount/100,date:data.date,acc:data.acc,qty:1,buildId:build.id,buildDeposit:true,buyer,
+  desc:'Предоплата за ПК №'+build.num+' · '+(build.name||'Без названия'),cat:'Сборка ПК',grp:categoryGroup('i','Сборка ПК')||'Заработок',note:''};
+ const check=checkTransactionBalance(payment,original||null);
+ if(!check.ok)return check.error;
+ build.buyer=buyer;build.planned=total/100;
+ if(original)Object.assign(original,payment);else S.tx.push(payment);
+ return '';
+}
+function removeBuildDeposit(payment){
+ const build=find('builds',payment.buildId);
+ if(!build||build.status===ST[3]){alert('Сначала отмените продажу в карточке сборки.');return}
+ const check=checkTransactionBalance(null,payment);
+ if(!check.ok){alert(check.error);return}
+ if(!confirm('Удалить ошибочную запись о предоплате? Для фактического возврата денег эта операция не предназначена.'))return;
+ S.tx=S.tx.filter(t=>t!==payment);save();render();
+}
 function buildDetails(id){
  const b=find('builds',id);if(!b){toast('Сборка не найдена.');return}
  const lines=(b.lines||[]).map((line,index)=>{
@@ -1230,7 +1284,8 @@ function buildDetails(id){
   return '<tr><td>'+(index+1)+'</td><td>'+esc(part&&part.type||'—')+'</td><td>'+esc(part&&part.desc||('Не найдена партия '+line.batchId))+(line.problem?' <span class="bd bad">проблемная</span>':'')+'</td><td class="r">'+line.qty+' шт.</td><td class="r">'+(part?R(unit):'—')+'</td><td class="r">'+(part?R(unit*(+line.qty||0)):'—')+'</td></tr>';
  });
  const sold=b.status===ST[3],revenue=sale(b),buildProfit=profit(b),photos=Array.isArray(PH[b.id])?PH[b.id]:[];
- const detail='<div class="build-detail-toolbar"><span class="mu">Полная карточка сборки и её комплектующих</span><button type="button" class="btn p" data-build-edit>Режим редактирования</button></div>'+
+ const detail='<div class="build-detail-toolbar"><span class="mu">Карточка сборки и её комплектующих</span><div>'+buildDepositButton(b)+' <button type="button" class="btn p" data-build-edit>Редактировать</button></div></div>'+
+  (b.order||buildDepositCents(b.id)?'<p>'+buildPaymentSummary(b)+'</p>':'')+orderPartsSummary(b)+
   '<div class="build-detail-grid">'+
   kpi('Статус','<span class="bd '+(sold?'ok':'')+'">'+esc(b.status)+'</span>')+
   kpi('Дата сборки',D(b.date)||'—')+
@@ -1251,6 +1306,9 @@ function buildDetails(id){
   '<p class="mu">ID сборки: '+esc(b.id)+(b.txId?' · Связанный доход: '+esc(b.txId):'')+'</p>';
  const form=modal('Сборка №'+b.num+' · '+esc(b.name||'Без названия'),detail,()=>true,true,'Закрыть');
  form.addEventListener('click',event=>{
+  if(event.target.closest('[data-a="build-deposit"]')){
+   event.stopPropagation();form.closest('.ov').remove();buildDepositForm(id);return;
+  }
   if(!event.target.closest('[data-build-edit]'))return;
   const overlay=form.closest('.ov');if(overlay)overlay.remove();
   bform(id);
@@ -1258,8 +1316,11 @@ function buildDetails(id){
 }
 
 function stock(){
+const orders=S.builds.filter(b=>b.order&&b.status!==ST[3]).sort((a,b)=>b.num-a.num);
+const orderSection='<section class="qd" style="margin-bottom:14px"><div class="hd"><h2>Заказные сборки</h2><button class="btn p" data-a="build-order">Оформить заказ</button></div>'+
+ table(['Заказ','Покупатель','Комплектация','Оплата',''],orders.map(b=>'<tr><td>№'+b.num+' · '+esc(b.name)+'</td><td>'+esc(b.buyer)+'</td><td>'+(missingOrderQty(b)?'Не хватает '+missingOrderQty(b)+' шт.':'Укомплектован')+'</td><td>'+buildPaymentSummary(b)+'</td><td><button class="btn" data-a="bview" data-id="'+esc(b.id)+'">Открыть заказ</button></td></tr>'),'Активных заказов пока нет.')+'</section>';
 const readyBuilds=S.builds.filter(b=>b.status===ST[1]||b.status===ST[2]).sort((a,b)=>b.num-a.num);
-const readyRows=readyBuilds.map(b=>'<tr class="stock-build-row" data-a="bview" data-id="'+esc(b.id)+'" tabindex="0" role="button" aria-label="Открыть подробности сборки ПК №'+b.num+'"><td><b>ПК №'+b.num+'</b><br><small>'+esc(b.name||'Без названия')+'</small></td><td><span class="bd">'+esc(b.status)+'</span></td><td>'+D(b.date)+'</td><td class="r">'+R(cost(b))+'</td><td class="r"><span class="mu">Подробнее →</span></td></tr>');
+const readyRows=readyBuilds.map(b=>'<tr><td><b>ПК №'+b.num+'</b><br><small>'+esc(b.name||'Без названия')+'</small>'+(buildDepositCents(b.id)?'<br><small>'+buildPaymentSummary(b)+'</small>':'')+'</td><td><span class="bd">'+esc(b.status)+'</span></td><td>'+D(b.date)+'</td><td class="r">'+R(cost(b))+'</td><td class="r"><button class="btn" data-a="bview" data-id="'+esc(b.id)+'">Подробнее</button> '+buildDepositButton(b)+'</td></tr>');
 const f=V.s,q=f.q.toLowerCase();
 const rows=S.batches.filter(b=>(f.showZero||b.qty>0)&&(!f.type||b.type==f.type)&&(!q||(b.desc+' '+b.supplier).toLowerCase().includes(q))&&(!f.av||avail(b)>0)&&(!f.problemOnly||problemMarked(b)>0)&&(!f.from||b.date>=f.from)&&(!f.to||b.date<=f.to)).sort((a,b)=>b.date.localeCompare(a.date));
 const goodValue=S.batches.reduce((n,b)=>n+b.price*goodAvailable(b),0),problemValue=S.batches.reduce((n,b)=>n+b.price*problemAvailable(b),0);
@@ -1268,7 +1329,7 @@ const rowHtml=rows.map(b=>{
  const normal=goodAvailable(b),bad=problemAvailable(b),off=writtenOff(b),allocated=used(b),marked=problemMarked(b);
  return '<tr class="'+(marked?'pr':'')+'"><td>'+esc(b.type)+'</td><td>'+esc(b.desc)+(marked?' <span class="bd bad">проблема: '+marked+' шт.</span> <small>'+esc(b.problemReason)+'</small>':'')+(safe(b.link)?' <a href="'+esc(b.link)+'" target="_blank" rel="noopener">ссылка</a>':'')+'</td><td>'+D(b.date)+'</td><td class="r">'+R(b.price)+'</td><td class="r">'+b.qty+'</td><td class="r ok">'+normal+'</td><td class="r '+(bad?'w':'')+'">'+bad+'</td><td class="r">'+off+'</td><td class="r">'+(allocated||'—')+'</td><td class="r">'+R(b.price*(normal+bad))+'</td><td class="r"><button class="btn ic" data-a="pprob" data-id="'+b.id+'" title="Отметить часть остатка как проблемную">⚠</button> '+(marked?'<button class="btn ic" data-a="pclear" data-id="'+b.id+'" title="Снять отметку с части проблемного остатка">↺</button> ':'')+(bad?'<button class="btn ic" data-a="pwriteoff" data-id="'+b.id+'" title="Списать проблемные единицы">−</button> ':'')+'<button class="btn ic" data-a="pe" data-id="'+b.id+'" title="Изменить">✎</button> <button class="btn ic" data-a="pd" data-id="'+b.id+'" title="Удалить">✕</button></td></tr>';
 });
-return head('Склад','<button class="btn" data-a="phistory">История проблем и списаний</button> <button class="btn" data-a="sellParts">Продать детали</button>')+'<section class="qd" style="margin-bottom:14px"><div class="hd"><h2>Готовые ПК на складе</h2><span class="mu">'+readyBuilds.length+' шт.</span></div>'+table(['ПК','Статус','Дата сборки','Себестоимость',''],readyRows,'Готовых ПК пока нет. Завершите сборку во вкладке «Сборки», чтобы она появилась здесь.')+'</section><div class="k">'+kpi('Нормальный остаток',R(goodValue))+kpi('Проблемный остаток',R(problemValue),problemValue?'w':'')+kpi('Свободно без проблем',goodQty+' шт.')+kpi('Проблемные свободные',problemQty+' шт.',problemQty?'w':'')+'</div>'+
+return head('Склад','<button class="btn" data-a="phistory">История проблем и списаний</button> <button class="btn" data-a="sellParts">Продать детали</button>')+orderSection+'<section class="qd" style="margin-bottom:14px"><div class="hd"><h2>Готовые ПК на складе</h2><span class="mu">'+readyBuilds.length+' шт.</span></div>'+table(['ПК','Статус','Дата сборки','Себестоимость',''],readyRows,'Готовых ПК пока нет. Завершите сборку во вкладке «Сборки», чтобы она появилась здесь.')+'</section><div class="k">'+kpi('Нормальный остаток',R(goodValue))+kpi('Проблемный остаток',R(problemValue),problemValue?'w':'')+kpi('Свободно без проблем',goodQty+' шт.')+kpi('Проблемные свободные',problemQty+' шт.',problemQty?'w':'')+'</div>'+
 '<p class="mu" style="margin:-4px 0 12px">Списано за всё время: '+offQty+' шт. · Проблемные единицы не предлагаются в сборки автоматически — их можно выбрать отдельно.</p>'+
 '<div class="qg" style="margin-bottom:14px"><section class="qd"><b>Предметов по категориям</b>'+RT.bars(Wd.s1[3](),N)+'</section><section class="qd"><b>Стоимость по категориям</b>'+RT.bars(Wd.s2[3](),R)+'</section></div>'+
 '<div class="fl"><select data-f="s.type">'+opt([['','Все типы'],...T],f.type)+'</select><input data-f="s.q" placeholder="Поиск по описанию" value="'+esc(f.q)+'"><label>С даты<input type="date" data-f="s.from" value="'+esc(f.from)+'"></label><label>По дату<input type="date" data-f="s.to" value="'+esc(f.to)+'"></label><label class="ck"><input type="checkbox" data-f="s.av" '+(f.av?'checked':'')+'> Только свободные</label><label class="ck"><input type="checkbox" data-f="s.problemOnly" '+(f.problemOnly?'checked':'')+'> Только с проблемами</label><label class="ck"><input type="checkbox" data-f="s.showZero" '+(f.showZero?'checked':'')+'> Показать полностью проданные</label></div>'+
@@ -1322,7 +1383,7 @@ function sellParts(){
   if(normal>0)entries.push({batch:b,source:'stock',stockKind:'normal',max:normal,build:null,line:null});
   if(problem>0)entries.push({batch:b,source:'stock',stockKind:'problem',max:problem,build:null,line:null});
  });
- S.builds.filter(x=>x.status!=ST[3]).forEach(build=>(build.lines||[]).forEach(line=>{
+ S.builds.filter(x=>x.status!=ST[3]&&!x.order&&!buildDepositCents(x.id)).forEach(build=>(build.lines||[]).forEach(line=>{
   const b=S.batches.find(x=>x.id==line.batchId);
   if(b&&line.qty>0)entries.push({batch:b,source:'build',stockKind:line.problem?'problem':'normal',max:line.qty,build,line});
  }));
@@ -1373,19 +1434,66 @@ function sellParts(){
  f.addEventListener('input',calc);f.addEventListener('change',calc);calc();
 }
 /* сборки */
-function bform(id){const o=id&&S.builds.find(b=>b.id==id),x=o?{...o}:{id:uid(),num:S.seq+1,name:'',status:ST[0],builder:'',buyer:'',date:today(),sold:'',planned:'',price:'',note:'',lines:[]};let L=x.lines.map(l=>({...l})),P=[...(PH[x.id]||[])];
+function bform(id,createOrder=false){
+const o=id&&find('builds',id),x=o?{...o}:{id:uid(),num:S.seq+1,name:'',status:ST[0],builder:'',buyer:'',date:today(),sold:'',planned:'',price:'',note:'',lines:[]};
+const order=!!(createOrder||x.order);
+let L=[...x.lines,...(x.orderPending||[])].map(l=>({...l})),P=[...(PH[x.id]||[])];
+if(createOrder)L.push({batchId:'',qty:1,requiredQty:1,requested:''});
 const freeGood=b=>goodAvailable(b,x.id),freeProblem=b=>problemAvailable(b,x.id);
-const f=modal(o?'Сборка №'+x.num:'Новая сборка',`<div class="g2">${fld('name','Название','text',x.name)}${fld('status','Статус','select','',opt(ST,x.status))}</div><div class="g2">${fld('builder','Сборщик','text',x.builder)}${fld('buyer','Кому продали (необязательно)','text',x.buyer)}</div><div class="g2">${fld('date','Дата сборки','date',x.date)}${fld('sold','Дата продажи','date',x.sold)}</div><div class="g2">${fld('planned','Плановая цена продажи, ₽','number',x.planned||'','min=0 step=any')}${fld('price','Цена продажи, ₽','number',x.price||'','min=0 step=any')}</div><div><b>Комплектующие</b><div id="ln" style="margin-top:8px"></div><button type="button" class="btn" data-add>+ Деталь</button></div><div class="sm" id="sm"></div><div class="g2">${fld('acc','Касса для продажи','select','',accOpt())}<label class="ck"><input type="checkbox" name="stx" checked> Записать доход при продаже</label></div><label>Фото тестов (необязательно)<input type="file" name="pf" accept="image/*" multiple></label><div id="ph"></div>${fld('note','Комментарий','area',x.note)}`,f=>{const d=fd(f),ls=L.filter(l=>l.batchId),sum={};
-for(const l of ls){const key=l.batchId+'|'+(l.problem?'problem':'normal');sum[key]=(sum[key]||0)+l.qty}for(const key in sum){const parts=key.split('|'),b=S.batches.find(b=>b.id==parts[0]),limit=parts[1]=='problem'?freeProblem(b):freeGood(b);if(!b||sum[key]>limit){alert('На складе не хватает '+(parts[1]=='problem'?'проблемных':'нормальных')+' единиц: '+(b?b.desc:parts[0]));return false}}
-const was=o&&o.status==ST[3],storedCost=x.cost,existingSale=x.txId&&S.tx.find(t=>t.id===x.txId);
-if(d.status===ST[3]){
- const candidate=existingSale?{...existingSale,kind:'i',date:d.sold||today(),amount:+d.price||0,acc:d.acc}:(d.stx&&(+d.price||0)?{kind:'i',date:d.sold||today(),amount:+d.price||0,acc:d.acc}:null);
- if(candidate){const cashCheck=checkTransactionBalance(candidate,existingSale||null);if(!cashCheck.ok)return showModalError(form,cashCheck.error);}
-}
-Object.assign(x,{name:d.name,status:d.status,builder:d.builder,buyer:d.buyer,date:d.date,sold:d.sold,planned:+d.planned||0,price:+d.price||0,note:d.note,lines:ls});const sold=x.status==ST[3];
-if(sold){if(!x.sold)x.sold=today();x.cost=was&&storedCost!=null&&Number.isFinite(Number(storedCost))?Number(storedCost):live(x)}else x.cost=null;
-const t=x.txId&&S.tx.find(t=>t.id==x.txId);if(sold){if(t){Object.assign(t,{kind:'i',date:x.sold,amount:x.price,acc:d.acc,buyer:x.buyer,desc:'Продажа ПК №'+x.num+' · '+(x.name||'Без названия'),cat:'Сборка ПК',grp:categoryGroup('i','Сборка ПК')||'Заработок',buildId:x.id})}else if(d.stx&&x.price){const n={id:uid(),kind:'i',date:x.sold,amount:x.price,desc:'Продажа ПК №'+x.num+' · '+(x.name||'Без названия'),cat:'Сборка ПК',grp:categoryGroup('i','Сборка ПК')||'Заработок',qty:1,acc:d.acc,note:'',buildId:x.id,buyer:x.buyer};S.tx.push(n);x.txId=n.id}}else if(t&&confirm('Статус изменён. Удалить связанный доход от продажи?')){const cashCheck=checkTransactionBalance(null,t);if(!cashCheck.ok){alert(cashCheck.error);return false}S.tx=S.tx.filter(z=>z!=t);x.txId=''}
-P.length?PH[x.id]=P:delete PH[x.id];if(o)Object.assign(o,x);else{S.seq++;S.builds.push(x)}save();render()},1);
+const existingSale=x.txId&&find('tx',x.txId);
+const f=modal(o?'Сборка №'+x.num:createOrder?'Новый заказ на сборку':'Новая сборка',
+'<div class="g2">'+fld('name','Название','text',x.name,order?'required':'')+fld('status','Статус','select','',opt(createOrder?[ST[0]]:ST,x.status))+'</div>'+
+'<div class="g2">'+fld('builder','Сборщик','text',x.builder)+fld('buyer','Покупатель','text',x.buyer,order?'required':'')+'</div>'+
+'<div class="g2">'+fld('date',order?'Дата заказа':'Дата сборки','date',x.date,'required')+fld('sold','Дата продажи','date',x.sold)+'</div>'+
+'<div class="g2">'+fld('planned',order?'Согласованная цена ПК, ₽':'Плановая цена продажи, ₽','number',x.planned||'',order?'required min=0.01 step=0.01':'min=0 step=any')+fld('price','Полная цена продажи, ₽','number',x.price||'','min=0 step=any')+'</div>'+
+(order?'<p class="mu">Укажите желаемые детали. Партию со склада можно выбрать позже. Выбранные единицы резервируются за заказом.</p>':'')+
+'<div><b>Комплектующие</b><div id="ln" style="margin-top:8px"></div><button type="button" class="btn" data-add>+ Деталь</button></div><div class="sm" id="sm"></div>'+
+(createOrder?'<div class="g2">'+fld('deposit','Полученная предоплата, ₽','number','','min=0 step=0.01')+fld('depositDate','Дата предоплаты','date',today(), 'required')+'</div>':'')+
+'<div class="g2">'+fld('acc',createOrder?'Касса для предоплаты':'Касса для продажи','select','',accOpt(existingSale?.acc))+
+(createOrder?'':'<label class="ck"><input type="checkbox" name="stx" checked> Записать доход при продаже</label>')+'</div>'+
+'<label>Фото тестов (необязательно)<input type="file" name="pf" accept="image/*" multiple></label><div id="ph"></div>'+fld('note','Комментарий','area',x.note),form=>{
+ const current=id&&find('builds',id);
+ if(id&&current!==o)return showModalError(form,'Сборка изменилась. Откройте её заново.');
+ const d=fd(form),ls=L.filter(l=>l.batchId),pending=order?L.filter(l=>!l.batchId):[];
+ const sums=new Map();
+ for(const l of ls){
+  const key=l.batchId+'|'+!!l.problem;
+  const total=(sums.get(key)||0)+l.qty,batch=find('batches',l.batchId);
+  if(!batch||!Number.isSafeInteger(l.qty)||l.qty<1||total>(l.problem?freeProblem(batch):freeGood(batch)))return showModalError(form,'На складе не хватает единиц: '+(batch?.desc||l.batchId));
+  sums.set(key,total);
+ }
+ if(order&&(!d.name.trim()||!d.buyer.trim()||!L.length||L.some(l=>!l.requested?.trim()||!Number.isSafeInteger(l.requiredQty)||l.requiredQty<1||(l.batchId&&l.qty>l.requiredQty))))return showModalError(form,'Укажите название, покупателя, модели деталей и нужное количество. Резерв не должен превышать нужное количество.');
+ const sold=d.status===ST[3],was=o?.status===ST[3],paid=buildDepositCents(x.id);
+ const planned=moneyCents(d.planned),price=moneyCents(d.price||(sold&&(order||paid)?d.planned:0));
+ if((order||paid)&&(!Number.isSafeInteger(planned)||planned<=0||planned<paid))return showModalError(form,'Согласованная цена должна быть положительной и покрывать предоплату.');
+ if(d.status!==ST[0]&&order&&(pending.length||ls.some(l=>l.qty<l.requiredQty)))return showModalError(form,'Сначала укомплектуйте заказ или оставьте статус «Собирается».');
+ if(sold&&paid&&(price<paid||!d.stx))return showModalError(form,'Цена продажи должна покрывать предоплату. Включите запись дохода для расчёта остатка.');
+ const balanceDue=(price-paid)/100;
+ const t=x.txId&&find('tx',x.txId);
+ const candidate=sold&&(t||d.stx&&price)?{id:t?.id||uid(),kind:'i',date:d.sold||today(),amount:balanceDue,
+  acc:d.acc,qty:1,buyer:d.buyer,desc:(paid?'Доплата за ПК №':'Продажа ПК №')+x.num+' · '+(d.name||'Без названия'),
+  cat:'Сборка ПК',grp:categoryGroup('i','Сборка ПК')||'Заработок',buildId:x.id,note:t?.note||''}:null;
+ if(candidate&&!S.accounts.some(a=>a.id===d.acc))return showModalError(form,'Выберите кассу.');
+ const removeSale=!sold&&t&&(paid||confirm('Статус изменён. Удалить связанный доход от продажи?'));
+ if(candidate||removeSale){
+  const check=checkTransactionBalance(candidate,t||null);
+  if(!check.ok)return showModalError(form,check.error);
+ }
+ Object.assign(x,{name:d.name.trim(),status:d.status,builder:d.builder,buyer:d.buyer.trim(),date:d.date,sold:sold?d.sold||today():d.sold,
+  planned:planned/100,price:price/100,note:d.note,lines:ls});
+ if(order)Object.assign(x,{order:true,orderPending:pending});
+ if(!o)x.num=S.seq+1;
+ if(createOrder&&moneyCents(d.deposit)){
+  const error=saveBuildDeposit(x,{...d,total:d.planned,date:d.depositDate});
+  if(error)return showModalError(form,error);
+ }
+ x.cost=sold?(was&&x.cost!=null?x.cost:live(x)):null;
+ if(candidate){if(t)Object.assign(t,candidate);else S.tx.push(candidate);x.txId=candidate.id}
+ else if(removeSale){S.tx=S.tx.filter(z=>z!==t);x.txId=''}
+ P.length?PH[x.id]=P:delete PH[x.id];
+ if(o)Object.assign(o,x);else{x.num=++S.seq;S.builds.push(x)}
+ save();render();
+},true);
 const draw=()=>{
  const choices=[['','Выберите деталь']];
  S.batches.slice().sort((a,b)=>a.type.localeCompare(b.type)).forEach(b=>{
@@ -1395,10 +1503,36 @@ const draw=()=>{
  });
  f.querySelector('#ln').innerHTML=L.map((l,i)=>{
   const selected=l.batchId?(l.batchId+(l.problem?'::problem':'')):'';
+  if(order)return '<div class="qd" style="margin-bottom:8px"><div class="g2"><label>Желаемая модель<input required data-i="'+i+'" data-k="requested" value="'+esc(l.requested||'')+'"></label><label>Нужно, шт.<input required type="number" min="1" step="1" data-i="'+i+'" data-k="requiredQty" value="'+l.requiredQty+'"></label></div>'+
+   '<div class="g2"><label>Партия со склада<select data-i="'+i+'" data-k="batchId">'+opt(choices,selected)+'</select></label>'+
+   (selected?'<label>В резерве, шт.<input required type="number" min="1" step="1" data-i="'+i+'" data-k="qty" value="'+l.qty+'"></label>':'')+'</div>'+
+   '<button type="button" class="btn" data-r="'+i+'">Убрать позицию</button></div>';
   return '<div class="g3"><select data-i="'+i+'" data-k="batchId">'+opt(choices,selected)+'</select><input type="number" min="1" data-i="'+i+'" data-k="qty" value="'+l.qty+'"><button type="button" class="btn ic" data-r="'+i+'">✕</button></div>';
  }).join('')||'<p class="mu">Деталей пока нет</p>';
-const c=L.reduce((n,l)=>{const b=S.batches.find(b=>b.id==l.batchId);return n+(b?b.price*l.qty:0)},0),p=(+f.elements.price.value||+f.elements.planned.value||0)-c;f.querySelector('#sm').innerHTML=`Себестоимость: <b>${R(c)}</b>. Заработок: <b class="${p>=0?'ok':'bad'}">${R(p)}</b>`};
-f.addEventListener('change',e=>{const t=e.target;if(t.dataset.i!=null){const i=+t.dataset.i;if(t.dataset.k=='qty')L[i].qty=Math.max(1,+t.value||1);else{const parts=String(t.value).split('::');L[i].batchId=parts[0]||'';L[i].problem=parts[1]=='problem'}draw()}});f.querySelector('[data-add]').onclick=()=>{L.push({batchId:'',qty:1,problem:false});draw()};f.querySelector('#ln').onclick=e=>{if(e.target.dataset.r!=null){L.splice(+e.target.dataset.r,1);draw()}};const dp=()=>f.querySelector('#ph').innerHTML=P.map((u,i)=>`<span style="position:relative;display:inline-block;margin:0 6px 6px 0"><img src="${u}" data-zoom="${i}" alt="Фото теста — нажмите для увеличения" title="Увеличить фото" style="height:64px;border-radius:8px;display:block;cursor:zoom-in"><button type="button" class="btn ic" data-p="${i}" style="position:absolute;top:2px;right:2px" title="Убрать фото">✕</button></span>`).join('');
+ updateSummary();
+};
+const updateSummary=()=>{
+ const cost=live({lines:L}),total=+f.elements.price.value||+f.elements.planned.value||0;
+ const paid=buildDepositCents(x.id)/100+(+f.elements.deposit?.value||0);
+ const missing=order?L.reduce((n,l)=>n+Math.max(0,l.requiredQty-(l.batchId?l.qty:0)),0):0;
+ f.querySelector('#sm').textContent='Себестоимость: '+R(cost)+' · Заработок: '+R(total-cost)+
+  (order?' · Не хватает '+missing+' шт.':'')+((order||paid)?' · Предоплата '+R(paid)+' · Доплата '+R(Math.max(0,(moneyCents(total)-moneyCents(paid))/100)):'');
+};
+f.addEventListener('input',e=>{
+ const t=e.target,line=L[t.dataset.i];
+ if(line&&t.dataset.k==='requested')line.requested=t.value;
+ if(line&&['qty','requiredQty'].includes(t.dataset.k))line[t.dataset.k]=Number(t.value);
+ updateSummary();
+});
+f.addEventListener('change',e=>{
+ const t=e.target,line=L[t.dataset.i];
+ if(!line||t.dataset.k!=='batchId')return;
+ const [batchId,condition]=t.value.split('::');
+ line.batchId=batchId;line.problem=condition==='problem';draw();
+});
+f.querySelector('[data-add]').onclick=()=>{L.push({batchId:'',qty:1,problem:false,...(order?{requested:'',requiredQty:1}:{})});draw()};
+f.querySelector('#ln').onclick=e=>{if(e.target.dataset.r!=null){L.splice(+e.target.dataset.r,1);draw()}};
+const dp=()=>f.querySelector('#ph').innerHTML=P.map((u,i)=>`<span style="position:relative;display:inline-block;margin:0 6px 6px 0"><img src="${u}" data-zoom="${i}" alt="Фото теста — нажмите для увеличения" title="Увеличить фото" style="height:64px;border-radius:8px;display:block;cursor:zoom-in"><button type="button" class="btn ic" data-p="${i}" style="position:absolute;top:2px;right:2px" title="Убрать фото">✕</button></span>`).join('');
 f.querySelector('#ph').onclick=e=>{if(e.target.dataset.p!=null){P.splice(+e.target.dataset.p,1);dp()}else if(e.target.dataset.zoom!=null){const photo=P[+e.target.dataset.zoom];if(!photo)return;const overlay=document.createElement('div');overlay.className='ov';overlay.innerHTML='<div class="md w" style="max-width:900px;max-height:90vh;overflow:auto"><div class="hd"><b>Фото тестирования</b><button type="button" class="btn" data-close>Закрыть</button></div><img src="'+esc(photo)+'" alt="Фото тестирования" style="display:block;max-width:100%;max-height:75vh;margin:auto;border-radius:10px"></div>';overlay.addEventListener('click',event=>{if(event.target===overlay||event.target.closest('[data-close]'))overlay.remove()});document.body.append(overlay)}};f.elements.pf.onchange=async e=>{
  const files=Array.from(e.target.files||[]);
  e.target.value='';
@@ -1410,7 +1544,7 @@ f.querySelector('#ph').onclick=e=>{if(e.target.dataset.p!=null){P.splice(+e.targ
  dp();
  if(failed)toast('Не удалось обработать фото: '+failed);
 };
-f.elements.price.oninput=f.elements.planned.oninput=draw;draw();dp()}
+draw();dp()}
 function builds(){const f=V.b,q=f.q.toLowerCase(),rows=S.builds.filter(b=>(!f.st||b.status==f.st)&&(!q||(b.name+' '+b.builder+' '+b.buyer).toLowerCase().includes(q))&&(!f.from||b.date>=f.from)&&(!f.to||b.date<=f.to)).sort((a,b)=>b.num-a.num),done=S.builds.filter(b=>b.status==ST[3]);
 return head('Сборки','<button class="btn" data-a="calc">Расчёт</button> <label class="btn" style="display:inline-block;cursor:pointer">Импорт ZIP-карточки<input type="file" accept=".zip,application/zip" data-buildzip hidden></label> <button class="btn p" data-a="badd">+ Сборка</button>')+`<div class="k">${kpi('Заработок с проданных',R(done.reduce((n,b)=>n+profit(b),0)),'ok')}${kpi('В работе',S.builds.filter(b=>b.status==ST[0]).length)}${kpi('Готовы к продаже',S.builds.filter(b=>b.status==ST[1]||b.status==ST[2]).length)}${kpi('Продано',done.length)}</div><div class="fl"><select data-f="b.st">${opt([['','Все статусы'],...ST],f.st)}</select><input data-f="b.q" placeholder="Поиск по названию, сборщику, покупателю" value="${esc(f.q)}" style="min-width:220px"><label>С даты<input type="date" data-f="b.from" value="${esc(f.from)}"></label><label>По дату<input type="date" data-f="b.to" value="${esc(f.to)}"></label></div>`+table(['№','Название','Статус','Сборщик','Себестоимость','Цена','Заработок','Маржа',''],rows.map(b=>{const p=profit(b),s=sale(b);return`<tr><td>${b.num}</td><td>${esc(b.name||'Без названия')}</td><td><span class="bd ${b.status==ST[3]?'ok':''}">${b.status}</span></td><td>${esc(b.builder)}</td><td class="r">${R(cost(b))}</td><td class="r">${R(s)}${b.price?'':' <small>план</small>'}</td><td class="r ${b.status==ST[3]?(p>=0?'ok':'bad'):'mu'}">${R(p)}</td><td class="r">${s?Math.round(p/s*100)+'%':''}</td>${btns('b',b.id).replace('<td class="r">','<td class="r"><button class="btn ic" data-a="btxt" data-id="'+b.id+'" title="Скачать карточку TXT">TXT</button> <button class="btn ic" data-a="bprint" data-id="'+b.id+'" title="Открыть системную печать">⎙</button> <button class="btn ic" data-a="bdoc" data-id="'+b.id+'" title="Экспорт карточки и фото в ZIP">ZIP</button> <button class="btn ic" data-a="bview" data-id="'+b.id+'" title="Подробнее о сборке">Подробнее</button> ')}</tr>`}),'Сборок нет. Нажмите «+ Сборка», выберите детали со склада, и себестоимость посчитается сама.')}
 /* деньги */
@@ -1419,6 +1553,9 @@ const group=categoryGroup('e',cat);
 return group===S.stockGroup&&Array.isArray(EXP[group])&&EXP[group].includes(cat)&&cat!=='Компы и другое';
 };
 function tform(id,k0){
+const payment=id&&find('tx',id),paymentBuild=payment?.buildId&&find('builds',payment.buildId);
+if(payment?.buildDeposit)return buildDepositForm(payment.buildId,payment.id);
+if(paymentBuild&&(paymentBuild.order||buildDepositCents(paymentBuild.id)))return bform(paymentBuild.id);
 const o=id&&S.tx.find(t=>t.id==id),linkedKit=!!(o&&o.kitPurchase),kitBatches=linkedKit?S.batches.filter(b=>b.kitPurchaseId===o.id||(o.kitBatchIds||[]).includes(b.id)):[],linkedBatch=o&&o.batchId&&S.batches.find(b=>b.id===o.batchId&&b.txId===o.id),linkedBuild=o&&o.buildId&&S.builds.find(b=>b.id===o.buildId),k=o?o.kind:k0||'e';
 const buildOptions=()=>S.builds.filter(b=>b.status===ST[1]||b.status===ST[2]||b.id===(linkedBuild&&linkedBuild.id)).map(b=>[b.id,'№'+b.num+' · '+(b.name||'Без названия')+' · '+b.status]);
 const buildDetails=b=>b?(b.lines||[]).map(l=>{const part=S.batches.find(x=>x.id===l.batchId);return part?part.type+' — '+part.desc+' × '+l.qty:''}).filter(Boolean).join('\n'):'';
@@ -1498,6 +1635,9 @@ if(stockType){
 }
 if(pcSale){
  if(!selectedBuild){alert('Выберите готовый ПК из списка.');return false}
+ if(selectedBuild.order||buildDepositCents(selectedBuild.id)){
+  form.closest('.ov').remove();bform(selectedBuild.id);toast('Укажите статус «Продана» в карточке, чтобы провести окончательную оплату.');return false;
+ }
  if(selectedBuild.status!==ST[1]&&selectedBuild.status!==ST[2]&&selectedBuild.id!==(linkedBuild&&linkedBuild.id)){alert('Продавать можно только собранные или протестированные ПК.');return false}
  if(selectedBuild.status===ST[3]&&selectedBuild.id!==(linkedBuild&&linkedBuild.id)){alert('Этот ПК уже продан.');return false}
  if(!Number.isFinite(amount)||amount<=0||!accountExists){alert('Укажите цену продажи больше нуля и кассу.');return false}
@@ -4978,6 +5118,8 @@ async function syncTelegramTransactions(){
  }catch(error){toast(error?.message||'Не удалось получить данные из Telegram.')}
 }
 function act(a,id){const A={
+'build-order':()=>bform(null,true),
+'build-deposit':()=>buildDepositForm(id),
 'tg-sync-tx':()=>syncTelegramTransactions(),
 'hotkey-toggle':()=>{S.set.hotkeysCollapsed=!S.set.hotkeysCollapsed;save();render()},
 'hotkey-add':()=>{
@@ -4992,8 +5134,8 @@ function act(a,id){const A={
 'assets-tab':()=>{if(['debts','investments'].includes(id)){V.assetsTab=id;render()}},assets:()=>{V.tab='assets';render();scrollTo(0,0)},'assets-archive':()=>{V.showArchivedAssets=!V.showArchivedAssets;render()},'debt-add':()=>debtForm(),'debt-edit':()=>debtForm(id),'debt-pay':()=>debtPaymentForm(id),'debt-archive':()=>{const r=archiveDebtRecord(id);if(!r.ok)alert(r.error)},'investment-add-new':()=>investmentForm(),'investment-edit':()=>investmentForm(id),'investment-add':()=>investmentMovementForm(id,'contribution'),'investment-withdraw':()=>investmentMovementForm(id,'withdrawal'),'investment-close':()=>{const r=closeInvestmentRecord(id);if(!r.ok)alert(r.error)},nav:()=>{V.tab=id;navOtherOpen=false;V.txMenuOpen=false;render();scrollTo(0,0);if(id==='telegram')void autoConnectLocalHost()},'other-toggle':()=>{if(!S.set.layoutEdit){navOtherOpen=!navOtherOpen;applyLayoutEditing()}},'nav-to-other':()=>moveNavigationTab(id,'other'),'nav-to-main':()=>moveNavigationTab(id,'main'),'txmenu-toggle':()=>{V.txMenuOpen=!V.txMenuOpen;render()},tgconnect:()=>telegramConnectForm(),tgsetup:()=>telegramSetupWizard(),tgcommands:()=>telegramCommandsEditor(),tgmanage:()=>telegramSetupWizard(),tgstate:()=>controlTelegramService(TELEGRAM_UI.status?.enabled?'stop':'start'),tgstart:()=>controlTelegramService('start'),tgstop:()=>controlTelegramService('stop'),tgrestart:()=>controlTelegramService('restart'),tgautostartinstall:()=>launchTelegramLocalAction('host-autostart-install'),tgautostartremove:()=>launchTelegramLocalAction('host-autostart-uninstall'),'updates-check':()=>checkBuildbookUpdates(),'updates-download':()=>installBuildbookUpdate(),'canonical-reload':()=>{if(!canonicalReconnectReady){alert('Сначала восстановите браузерную сессию локального хоста.');return}if(STARTUP_STAGE==='ready'&&!confirm('Перед перезагрузкой скачайте резервную копию текущего состояния. Подтверждаете, что копия сохранена? После перезагрузки будет загружена последняя версия канонического профиля, а несохранённые изменения этой вкладки не будут перенесены.'))return;location.reload()},'storage-indexeddb':async()=>{if(!confirm('Переключить Buildbook обратно на IndexedDB? Telegram будет остановлен и отключён, чтобы не записывать операции в отдельный файловый профиль. Два хранилища останутся независимыми.'))return;if(TELEGRAM_UI.connected&&TELEGRAM_UI.status?.enabled){try{await localTelegramRequest('/api/telegram/stop',{method:'POST'})}catch(error){alert('Не удалось безопасно остановить Telegram: '+(error.message||'ошибка')+'. Переключение отменено.');return}}try{localStorage.setItem(STORAGE_MODE_KEY,'indexeddb')}catch(error){alert('Не удалось изменить режим хранилища: '+(error.message||'ошибка'));return}location.reload()},tgrefresh:()=>{TELEGRAM_UI.checked=false;refreshTelegramStatus()},tgstart:()=>controlTelegramService('start'),tgstop:()=>controlTelegramService('stop'),tgclose:()=>closeTelegramSession(),navcollapse:()=>{S.set.navCollapsed=!S.set.navCollapsed;save.skip=1;save();render()},search:()=>globalSearch(),rptab:()=>{if(['expenses','income','summary','builds'].includes(id)){V.report=id;render()}},rcsv:()=>exportDataCsv(id),xlsx:()=>exportXlsx(id),calprev:()=>calendarShift(-1),calnext:()=>calendarShift(1),calnow:()=>{const d=new Date();V.calendar={year:d.getFullYear(),month:d.getMonth()};render()},calday:()=>calendarDay(id),caldayclear:()=>{if(V.calendar)delete V.calendar.selectedDate;render()},padd:()=>pform(),bview:()=>buildDetails(id),pe:()=>{const batch=find('batches',id);if(batch&&batch.kitPurchaseId){tform(batch.kitPurchaseId);return}pform(id)},badd:()=>bform(),be:()=>bform(id),tadd:()=>tform(0,id),te:()=>{const t=find('tx',id);if(t&&(t.debtId||t.investmentId)){alert('Эту операцию нельзя редактировать отдельно: измените долг или инвестицию в соответствующем разделе.');return}if(t&&t.partSale){alert('Продажу комплектующего нельзя редактировать как обычную операцию. Удалите её с возвратом детали и создайте заново.');return}if(t&&t.kind=='transfer'){transferForm(id);return}tform(id)},sellParts:()=>sellParts(),xfer:()=>transferForm(),
 pprob:()=>problemForm(id),pclear:()=>clearProblemForm(id),pwriteoff:()=>writeoffForm(id),phistory:()=>stockHistory(),
 pd:()=>{const b=find('batches',id);if(!b)return;if(b.kitPurchaseId){alert('Эта позиция входит в покупку комплектом. Изменяйте весь комплект через транзакцию, чтобы сохранить распределение себестоимости.');return}const linkedBuilds=S.builds.filter(build=>(build.lines||[]).some(line=>line.batchId==b.id));if(linkedBuilds.length){alert('Нельзя удалить партию: она используется в сборках '+linkedBuilds.map(build=>'№'+build.num+(build.name?' («'+build.name+'»)':'')).join(', ')+'. Сначала удалите или измените состав этих сборок.');return}if(S.tx.some(t=>t.partSale&&t.batchId==b.id)){alert('По этой партии уже есть продажи. Сначала отмените связанные продажи.');return}if(!confirm('Переместить партию «'+b.desc+'» в корзину?'))return;let relatedTx=null;const linked=b.txId&&find('tx',b.txId);if(linked&&confirm('Переместить в корзину и связанный расход?')){relatedTx=trashClone(linked);S.tx=S.tx.filter(x=>x.id!==linked.id)}S.trash.unshift(makeTrashEntry('batch',b,{relatedTx}));S.batches=S.batches.filter(x=>x.id!==b.id);save();render()},
-bd:()=>{const b=find('builds',id);if(!b)return;if(!confirm('Переместить сборку №'+b.num+' в корзину? Детали вернутся в доступный остаток.'))return;let relatedTx=null;const linked=b.txId&&find('tx',b.txId);if(linked&&confirm('Переместить в корзину и связанный доход?')){const cashCheck=checkTransactionBalance(null,linked);if(!cashCheck.ok){alert(cashCheck.error+' Сборка не удалена.');return}relatedTx=trashClone(linked);S.tx=S.tx.filter(x=>x.id!==linked.id)}const photos=Array.isArray(PH[b.id])?trashClone(PH[b.id]):[];S.trash.unshift(makeTrashEntry('build',b,{relatedTx,photos}));S.builds=S.builds.filter(x=>x.id!==b.id);delete PH[b.id];save();render()},
-td:()=>{const t=find('tx',id);if(!t)return;if(t.buildId){alert('Продажа связана со сборкой ПК. Чтобы отменить её, откройте сборку во вкладке «Сборки» и измените статус.');return}if(t.debtId||t.investmentId){alert('Движения по долгам и инвестициям связаны с историей актива. Управляйте ими в разделе «Долги и инвестиции».');return}if(t.kitPurchase){const kitBatches=S.batches.filter(batch=>batch.kitPurchaseId===t.id||(t.kitBatchIds||[]).includes(batch.id));const usedParts=kitBatches.filter(batch=>used(batch)>0||writtenOff(batch)>0||problemMarked(batch)>0||S.tx.some(tx=>tx.partSale&&tx.batchId===batch.id));if(usedParts.length){alert('Нельзя удалить покупку комплектом: одна или несколько комплектующих уже используются, проданы или списаны. Сначала разберите связанные сборки и операции.');return}const cashCheck=checkTransactionBalance(null,t);if(!cashCheck.ok){alert(cashCheck.error+' Операция не удалена.');return}if(!confirm('Переместить в корзину покупку комплектом и все '+kitBatches.length+' складских позиций?'))return;S.trash.unshift(makeTrashEntry('tx',t,{kitBatches}));const ids=new Set(kitBatches.map(batch=>batch.id));S.batches=S.batches.filter(batch=>!ids.has(batch.id));S.tx=S.tx.filter(x=>x.id!==id);save();render();return}const cashCheck=checkTransactionBalance(null,t);if(!cashCheck.ok){alert(cashCheck.error+' Операция не удалена.');return}const livePartSale=!!t.partSale&&!t.partSaleImportedSnapshot;if(!confirm(livePartSale?'Переместить продажу в корзину и вернуть комплектующее на склад?':'Переместить операцию в корзину?'))return;const linkedBatch=t.batchId&&S.batches.find(batch=>batch.id==t.batchId&&batch.txId==t.id);if(linkedBatch){if(confirm('Операция связана с закупкой «'+linkedBatch.desc+'». Переместить в корзину также партию склада?')){const uses=S.builds.filter(build=>(build.lines||[]).some(line=>line.batchId==linkedBatch.id));if(uses.length){alert('Партию нельзя удалить: она используется в сборках '+uses.map(build=>'№'+build.num).join(', ')+'. Операция будет удалена, партия останется на складе.');linkedBatch.txId=''}else{S.trash.unshift(makeTrashEntry('batch',linkedBatch));S.batches=S.batches.filter(batch=>batch.id!==linkedBatch.id)}}else linkedBatch.txId=''}let restoreState=null;if(livePartSale){const b=find('batches',t.batchId);if(!b){alert('Не найдена исходная партия. Операция не перемещена.');return}const qty=+t.qty||1,before={qty:+b.qty||0,problemQty:+b.problemQty||0},build=t.sourceBuildId&&find('builds',t.sourceBuildId),buildState=build?{id:build.id,status:build.status,beforeLines:trashClone(build.lines||[]),afterLines:null}:null;b.qty+=qty;if(t.sourceProblem)b.problemQty=problemMarked(b)+qty;if(build&&build.status!=ST[3]){const line=build.lines.find(l=>l.batchId==b.id&&!!l.problem==!!t.sourceProblem);if(line)line.qty+=qty;else build.lines.push({batchId:b.id,qty,problem:!!t.sourceProblem})}if(buildState)buildState.afterLines=trashClone(build.lines||[]);restoreState={batch:{id:b.id,before,after:{qty:+b.qty||0,problemQty:+b.problemQty||0}},build:buildState}}S.trash.unshift(makeTrashEntry('tx',t,{restoreState}));S.tx=S.tx.filter(x=>x.id!==id);save();render()},
+bd:()=>{const b=find('builds',id);if(!b)return;if(buildDepositCents(id)){alert('У сборки есть предоплата. Сначала урегулируйте платёж.');return}if(!confirm('Переместить сборку №'+b.num+' в корзину? Детали вернутся в доступный остаток.'))return;let relatedTx=null;const linked=b.txId&&find('tx',b.txId);if(linked&&confirm('Переместить в корзину и связанный доход?')){const cashCheck=checkTransactionBalance(null,linked);if(!cashCheck.ok){alert(cashCheck.error+' Сборка не удалена.');return}relatedTx=trashClone(linked);S.tx=S.tx.filter(x=>x.id!==linked.id)}const photos=Array.isArray(PH[b.id])?trashClone(PH[b.id]):[];S.trash.unshift(makeTrashEntry('build',b,{relatedTx,photos}));S.builds=S.builds.filter(x=>x.id!==b.id);delete PH[b.id];save();render()},
+td:()=>{const t=find('tx',id);if(!t)return;if(t.buildDeposit){removeBuildDeposit(t);return}if(t.buildId){alert('Продажа связана со сборкой ПК. Чтобы отменить её, откройте сборку во вкладке «Сборки» и измените статус.');return}if(t.debtId||t.investmentId){alert('Движения по долгам и инвестициям связаны с историей актива. Управляйте ими в разделе «Долги и инвестиции».');return}if(t.kitPurchase){const kitBatches=S.batches.filter(batch=>batch.kitPurchaseId===t.id||(t.kitBatchIds||[]).includes(batch.id));const usedParts=kitBatches.filter(batch=>used(batch)>0||writtenOff(batch)>0||problemMarked(batch)>0||S.tx.some(tx=>tx.partSale&&tx.batchId===batch.id));if(usedParts.length){alert('Нельзя удалить покупку комплектом: одна или несколько комплектующих уже используются, проданы или списаны. Сначала разберите связанные сборки и операции.');return}const cashCheck=checkTransactionBalance(null,t);if(!cashCheck.ok){alert(cashCheck.error+' Операция не удалена.');return}if(!confirm('Переместить в корзину покупку комплектом и все '+kitBatches.length+' складских позиций?'))return;S.trash.unshift(makeTrashEntry('tx',t,{kitBatches}));const ids=new Set(kitBatches.map(batch=>batch.id));S.batches=S.batches.filter(batch=>!ids.has(batch.id));S.tx=S.tx.filter(x=>x.id!==id);save();render();return}const cashCheck=checkTransactionBalance(null,t);if(!cashCheck.ok){alert(cashCheck.error+' Операция не удалена.');return}const livePartSale=!!t.partSale&&!t.partSaleImportedSnapshot;if(!confirm(livePartSale?'Переместить продажу в корзину и вернуть комплектующее на склад?':'Переместить операцию в корзину?'))return;const linkedBatch=t.batchId&&S.batches.find(batch=>batch.id==t.batchId&&batch.txId==t.id);if(linkedBatch){if(confirm('Операция связана с закупкой «'+linkedBatch.desc+'». Переместить в корзину также партию склада?')){const uses=S.builds.filter(build=>(build.lines||[]).some(line=>line.batchId==linkedBatch.id));if(uses.length){alert('Партию нельзя удалить: она используется в сборках '+uses.map(build=>'№'+build.num).join(', ')+'. Операция будет удалена, партия останется на складе.');linkedBatch.txId=''}else{S.trash.unshift(makeTrashEntry('batch',linkedBatch));S.batches=S.batches.filter(batch=>batch.id!==linkedBatch.id)}}else linkedBatch.txId=''}let restoreState=null;if(livePartSale){const b=find('batches',t.batchId);if(!b){alert('Не найдена исходная партия. Операция не перемещена.');return}const qty=+t.qty||1,before={qty:+b.qty||0,problemQty:+b.problemQty||0},build=t.sourceBuildId&&find('builds',t.sourceBuildId),buildState=build?{id:build.id,status:build.status,beforeLines:trashClone(build.lines||[]),afterLines:null}:null;b.qty+=qty;if(t.sourceProblem)b.problemQty=problemMarked(b)+qty;if(build&&build.status!=ST[3]){const line=build.lines.find(l=>l.batchId==b.id&&!!l.problem==!!t.sourceProblem);if(line)line.qty+=qty;else build.lines.push({batchId:b.id,qty,problem:!!t.sourceProblem})}if(buildState)buildState.afterLines=trashClone(build.lines||[]);restoreState={batch:{id:b.id,before,after:{qty:+b.qty||0,problemQty:+b.problemQty||0}},build:buildState}}S.trash.unshift(makeTrashEntry('tx',t,{restoreState}));S.tx=S.tx.filter(x=>x.id!==id);save();render()},
 aadd:()=>accountForm(),
 aedit:()=>accountForm(id),
 
